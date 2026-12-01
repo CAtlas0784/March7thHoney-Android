@@ -52,3 +52,4 @@ The project overview is the [README](../README.md), also available in
 - [Mission re-accept regression](testing/reaccept-regression.md)
 - [Mission graph regression](testing/mission-graph-regression.md)
 - [Mission predicate regression](testing/predicate-regression.md)
+- [Mission reward regression](testing/reward-regression.md)

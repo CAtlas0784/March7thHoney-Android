@@ -51,6 +51,49 @@ public class MissionData : BaseDatabaseDataHelper
 
     public List<int> CancelledSubMissionIds { get; set; } = [];
 
+    /// <summary>
+    ///     Sub-missions whose SubRewardID items were credited in the current run, by the sub's own completion or by the
+    ///     main's SubRewardList. A main pays an entry only while its sub is absent here, so the same items are never
+    ///     credited twice. Existing rows default to empty and are not backfilled: Finish does not prove a payout.
+    /// </summary>
+    public List<int> PaidSubRewardIds { get; set; } = [];
+
+    private static readonly object PaidSubRewardLock = new();
+
+    /// <summary>Marks the sub paid; false when it already was, so a concurrent payout credits nothing.</summary>
+    public bool TryClaimPaidSubReward(int subMissionId)
+    {
+        lock (PaidSubRewardLock)
+        {
+            PaidSubRewardIds ??= [];
+            if (PaidSubRewardIds.Contains(subMissionId)) return false;
+            PaidSubRewardIds.Add(subMissionId);
+            return true;
+        }
+    }
+
+    public void ReleasePaidSubReward(int subMissionId)
+    {
+        lock (PaidSubRewardLock) PaidSubRewardIds?.Remove(subMissionId);
+    }
+
+    public bool IsSubRewardPaid(int subMissionId)
+    {
+        lock (PaidSubRewardLock) return PaidSubRewardIds?.Contains(subMissionId) == true;
+    }
+
+    /// <summary>Forgets the payouts of a run that is being reset; true when anything was removed.</summary>
+    public bool ClearPaidSubRewards(IEnumerable<int> subMissionIds)
+    {
+        lock (PaidSubRewardLock)
+        {
+            if (PaidSubRewardIds == null) return false;
+            var removed = false;
+            foreach (var id in subMissionIds) removed |= PaidSubRewardIds.Remove(id);
+            return removed;
+        }
+    }
+
     /// <summary>Whether the mission system is live for this player. Get-only, so it is not a DB column.</summary>
     public bool MissionEnabled => EnableMissionOverride ?? ConfigManager.Config.ServerOption.EnableMission;
 

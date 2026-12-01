@@ -194,6 +194,8 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             Data.SubMissionProgressDict.TryRemove(subMission, out _);
         }
 
+        // The new run pays its sub rewards again, so the previous run's payout record must not suppress them.
+        ForgetPaidSubRewards(mission.SubMissionIds);
         Data.SetMainMissionStatus(missionId, MissionPhaseEnum.None); // reset
         // The custom values belong to the run that just ended. Keeping them would make an AddCustomValue
         // finish action of the new run count on top of the old total.
@@ -391,6 +393,7 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             });
         }
 
+        ForgetPaidSubRewards(mission.SubMissionIds);
         MissionSyncBuilder.NoteRemovedMain(sync, missionId);
         MissionSyncBuilder.Finalize(sync);
         if (sendPacket) await Player.SendPacket(new PacketPlayerSyncScNotify(sync));
@@ -738,9 +741,20 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
 
     public async ValueTask HandleMissionReward(int mainMissionId)
     {
-        if (Data.ReplayedRogueTutorialRewardIds.Contains(mainMissionId)) return;
+        var itemList = await PayMissionReward(mainMissionId);
+        if (itemList.Count > 0)
+            await Player.SendPacket(new PacketMissionRewardScNotify(mainMissionId, 0, itemList));
+    }
+
+    /// <summary>
+    ///     Credits a finished main's rewards and returns the items its MissionRewardScNotify lists. Split from the
+    ///     send so the notify content can be checked without a connection.
+    /// </summary>
+    public async ValueTask<List<ItemData>> PayMissionReward(int mainMissionId)
+    {
+        if (Data.ReplayedRogueTutorialRewardIds.Contains(mainMissionId)) return [];
         GameData.MainMissionData.TryGetValue(mainMissionId, out var mainMission);
-        if (mainMission == null) return;
+        if (mainMission == null) return [];
         GameData.RewardDataData.TryGetValue(mainMission.RewardID, out var reward);
         var itemList = new List<ItemData>();
 
@@ -760,6 +774,15 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             GameData.RewardDataData.TryGetValue(i, out var rewardDataExcel);
             var hCoin2 = await Player.InventoryManager!.AddItem((int)VirtualItemEnum.Hcoin, rewardDataExcel?.Hcoin ?? 0, false); // hcoin
             if (hCoin2 != null) itemList.Add(hCoin2);
+            var ownerSub = FindSubRewardOwner(mainMission, i);
+            if (ownerSub != 0)
+            {
+                // The entry is the SubRewardID of one of this main's subs: it pays once, by whichever of the two
+                // gets there first, and the notify lists the items either way.
+                itemList.AddRange(await PayTrackedSubReward(ownerSub, rewardDataExcel));
+                continue;
+            }
+
             foreach (var item in rewardDataExcel?.GetItems() ?? []) // items
             {
                 GameData.ItemConfigData.TryGetValue(item.Item1, out var itemExcel);
@@ -769,27 +792,27 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             }
         }
 
-
-        if (itemList.Count > 0)
-            await Player.SendPacket(new PacketMissionRewardScNotify(mainMissionId, 0, itemList));
+        return itemList;
     }
 
     public async ValueTask HandleSubMissionReward(int subMissionId)
     {
+        var itemList = await PaySubMissionReward(subMissionId);
+        if (itemList.Count > 0)
+            await Player.SendPacket(new PacketSubMissionRewardScNotify(subMissionId, itemList));
+    }
+
+    /// <summary>Credits a finished sub's SubRewardID and returns the items its SubMissionRewardScNotify lists.</summary>
+    public async ValueTask<List<ItemData>> PaySubMissionReward(int subMissionId)
+    {
         GameData.SubMissionInfoData.TryGetValue(subMissionId, out var subMission);
-        if (subMission == null) return;
+        if (subMission == null) return [];
         var itemList = new List<ItemData>();
 
         if (!Data.ReplayedRogueTutorialRewardIds.Contains(subMission.MainMissionId))
         {
             GameData.RewardDataData.TryGetValue(subMission.SubMissionInfo?.SubRewardID ?? 0, out var reward);
-            foreach (var item in reward?.GetItems() ?? [])
-            {
-                GameData.ItemConfigData.TryGetValue(item.Item1, out var itemExcel);
-                var res = await Player.InventoryManager!.AddItem(item.Item1, item.Item2,
-                    itemExcel?.ItemMainType == ItemMainTypeEnum.AvatarCard); // notify if avatar card
-                if (res != null) itemList.Add(res);
-            }
+            itemList.AddRange(await PayTrackedSubReward(subMissionId, reward));
         }
 
         // The notify is what draws the "Items Obtained" band, and it also lists the items the sub's
@@ -797,9 +820,104 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
         // 102110125 sends StartFinishSubMissionScNotify -> PlayerSyncScNotify{140124 x1} ->
         // SubMissionRewardScNotify{140124 x1}, and a sub that grants nothing gets no notify at all.
         itemList.AddRange(MissionItemGrants(subMission.SubMissionInfo));
-        if (itemList.Count == 0) return;
+        return itemList;
+    }
 
-        await Player.SendPacket(new PacketSubMissionRewardScNotify(subMissionId, itemList));
+    // What each sub's payout listed, so the main's notify can list the same items without crediting them again.
+    // Display only and not persisted: a restart falls back to plain id/count copies.
+    private readonly Dictionary<int, List<ItemData>> _shownSubRewards = [];
+
+    /// <summary>
+    ///     The first sub of <paramref name="mainMission" /> whose SubRewardID is <paramref name="rewardId" />; 0 for an
+    ///     entry no sub owns (an orphan, always paid by the main). The 4.7 data never shares a reward between subs.
+    /// </summary>
+    private static int FindSubRewardOwner(MainMissionExcel mainMission, int rewardId)
+    {
+        foreach (var subId in mainMission.SubMissionIds)
+            if (GameData.SubMissionInfoData.TryGetValue(subId, out var sub) &&
+                sub.SubMissionInfo?.SubRewardID == rewardId)
+                return subId;
+
+        return 0;
+    }
+
+    /// <summary>
+    ///     Credits a sub's SubRewardID items once. The payout and its record are written under a flush hold, so no save
+    ///     ever holds the items without the record or the record without the items. When the sub is already recorded
+    ///     (or a concurrent payout claimed it) nothing is credited and the items are only returned for the notify.
+    ///     All or nothing: if the inventory cannot take every equipment and relic, nothing is credited and the sub stays
+    ///     unpaid, so a later payout cannot duplicate a partial one.
+    /// </summary>
+    private async ValueTask<List<ItemData>> PayTrackedSubReward(int subMissionId, RewardDataExcel? reward)
+    {
+        var items = reward?.GetItems() ?? [];
+        var shown = new List<ItemData>();
+        if (items.Count == 0) return shown;
+
+        using var hold = DatabaseHelper.HoldFlush(Player.Uid);
+        if (!Data.TryClaimPaidSubReward(subMissionId))
+        {
+            lock (_shownSubRewards)
+                if (_shownSubRewards.TryGetValue(subMissionId, out var earlier))
+                    return earlier.Select(x => x.Clone()).ToList();
+            return items.Select(x => new ItemData { ItemId = x.Item1, Count = x.Item2 }).ToList();
+        }
+
+        if (await LacksRoomFor(items))
+        {
+            Data.ReleasePaidSubReward(subMissionId);
+            return shown;
+        }
+
+        foreach (var item in items)
+        {
+            GameData.ItemConfigData.TryGetValue(item.Item1, out var itemExcel);
+            var res = await Player.InventoryManager!.AddItem(item.Item1, item.Item2,
+                itemExcel?.ItemMainType == ItemMainTypeEnum.AvatarCard); // notify if avatar card
+            if (res != null) shown.Add(res);
+        }
+
+        lock (_shownSubRewards) _shownSubRewards[subMissionId] = shown.Select(x => x.Clone()).ToList();
+        MarkDirty();
+        return shown;
+    }
+
+    /// <summary>Whether every equipment and relic of the reward fits; sends the usual limit notice when not.</summary>
+    private async ValueTask<bool> LacksRoomFor(List<(int, int)> items)
+    {
+        var equipment = 0;
+        var relics = 0;
+        foreach (var item in items)
+        {
+            if (!GameData.ItemConfigData.TryGetValue(item.Item1, out var excel)) continue;
+            if (excel.ItemMainType == ItemMainTypeEnum.Equipment) equipment++;
+            else if (excel.ItemMainType == ItemMainTypeEnum.Relic) relics++;
+        }
+
+        var inventory = Player.InventoryManager!.Data;
+        if (equipment > 0 && inventory.EquipmentItems.Count + equipment > GameConstants.INVENTORY_MAX_EQUIPMENT)
+        {
+            await Player.SendPacket(new March7thHoney.GameServer.Server.Packet.Send.Player.PacketRetcodeNotify(
+                Retcode.RetEquipmentExceedLimit));
+            return true;
+        }
+
+        if (relics > 0 && inventory.RelicItems.Count + relics > GameConstants.INVENTORY_MAX_RELIC)
+        {
+            await Player.SendPacket(new March7thHoney.GameServer.Server.Packet.Send.Player.PacketRetcodeNotify(
+                Retcode.RetRelicExceedLimit));
+            return true;
+        }
+
+        return false;
+    }
+
+    private void ForgetPaidSubRewards(IEnumerable<int> subMissionIds)
+    {
+        var ids = subMissionIds.ToList();
+        lock (_shownSubRewards)
+            foreach (var id in ids) _shownSubRewards.Remove(id);
+        if (Data.ClearPaidSubRewards(ids)) MarkDirty();
     }
 
     /// <summary>
