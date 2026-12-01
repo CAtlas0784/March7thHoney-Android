@@ -80,6 +80,7 @@ Without game resources (all run by `scripts/verify-security.py`):
 | Remote control graphs and gender predicates | `dotnet run --project scripts/RemoteControlRegression/RemoteControlRegression.csproj -c Release` |
 | Mission level graph tasks | `dotnet run --project scripts/MissionGraphRegression/MissionGraphRegression.csproj -c Release` |
 | Mission predicates | `dotnet run --project scripts/PredicateRegression/PredicateRegression.csproj -c Release` |
+| Teleport unlock persistence | `dotnet run --project scripts/TeleportUnlockRegression/TeleportUnlockRegression.csproj -c Release` |
 | Protocol build | `python3 scripts/test-proto-generation.py` |
 
 With a resource cache (`Config/Resource.bin`):

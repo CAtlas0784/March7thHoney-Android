@@ -77,6 +77,7 @@ public partial class PlayerInstance
 
         if (list.Contains(mappingInfoId)) return false;
         list.Add(mappingInfoId);
+        March7thHoney.Database.DatabaseHelper.MarkDirty(Uid);
 
         if (notify)
             await SendPacket(new PacketUnlockTeleportNotify(mappingInfoId,
