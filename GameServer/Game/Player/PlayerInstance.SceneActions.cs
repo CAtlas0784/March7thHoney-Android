@@ -440,10 +440,17 @@ public partial class PlayerInstance
                 };
                 groupData.Add(propData);
             }
-            else
+            else if (propData.State != state)
             {
                 propData.State = state;
             }
+            else
+            {
+                return; // unchanged: nothing to flush
+            }
+
+            // The periodic save only writes flagged uids; without this the state survives a logout flush but not a crash.
+            March7thHoney.Database.DatabaseHelper.MarkDirty(Uid);
         }
     }
 
