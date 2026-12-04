@@ -27,6 +27,13 @@ public class DatabaseHelper
     // All writers take this before a UID lock. A flush must not hold SQLite's write lock
     // while waiting for a UID lock held by a concurrent deletion waiting for that same database.
     private static readonly object PersistenceLock = new();
+    // Reward flush holds, see HoldFlush. HoldLock is a leaf lock: it is never held while taking another lock, except by
+    // a flush that already holds a UID lock (UID lock -> HoldLock, never the reverse).
+    private static readonly object HoldLock = new();
+    private static readonly Dictionary<int, int> FlushHolds = [];
+    // Set when a flush skipped a held UID, so the save thread retries within a second instead of the next 5 minutes.
+    private static volatile bool _heldRetryPending;
+    private static readonly TimeSpan HoldWaitTimeout = TimeSpan.FromSeconds(10);
     public static long LastSaveTick = DateTime.UtcNow.Ticks;
     public static Thread? SaveThread;
     public static bool LoadAccount;
@@ -339,6 +346,8 @@ public class DatabaseHelper
     public static void UpdateInstancesAtomically(int uid, Action mutate, Action rollback,
         params BaseDatabaseDataHelper[] instances)
     {
+        if (instances.Any(IsRewardProtected) && !WaitForHoldRelease(uid))
+            throw new InvalidOperationException("Database UID is held by a reward operation");
         lock (PersistenceLock)
         {
             if (!UidInstanceMap.TryGetValue(uid, out var list))
@@ -351,6 +360,8 @@ public class DatabaseHelper
                         !ReferenceEquals(list.FirstOrDefault(row => row.GetType() == instance.GetType()), instance) ||
                         !EntityStores.Map.ContainsKey(instance.GetType())))
                     throw new InvalidOperationException("Database instance is unavailable");
+                if (instances.Any(IsRewardProtected) && IsHeld(uid))
+                    throw new InvalidOperationException("Database UID is held by a reward operation");
 
                 using var conn = Open();
                 Exec(conn, "BEGIN");
@@ -378,6 +389,13 @@ public class DatabaseHelper
             try
             {
                 if (!EntityStores.Map.TryGetValue(instance.GetType(), out var store)) return;
+                if (IsRewardProtected(instance) && IsHeld(instance.Uid))
+                {
+                    MarkDirty(instance.Uid);
+                    _heldRetryPending = true;
+                    return;
+                }
+
                 using var conn = Open();
                 store.Update(conn, instance);
             }
@@ -431,7 +449,7 @@ public class DatabaseHelper
 
     public void CalcSaveDatabase()
     {
-        if (LastSaveTick + TimeSpan.TicksPerMinute * 5 > DateTime.UtcNow.Ticks) return;
+        if (!_heldRetryPending && LastSaveTick + TimeSpan.TicksPerMinute * 5 > DateTime.UtcNow.Ticks) return;
         SaveDatabase();
     }
 
@@ -441,6 +459,8 @@ public class DatabaseHelper
         {
             // Drained up front so concurrent MarkDirty calls during the flush are kept for the next cycle.
             var uids = DrainDirty();
+            _heldRetryPending = false;
+            List<int>? deferred = null;
 
             DbConnection? conn = null;
             try
@@ -452,11 +472,26 @@ public class DatabaseHelper
                 foreach (var uid in uids)
                     if (UidInstanceMap.TryGetValue(uid, out var value))
                         lock (value)
+                        {
+                            // A held UID is mid-reward: its inventory and mission rows must not be captured apart.
+                            // The check sits inside the UID lock that HoldFlush waits on, so it cannot race a new hold.
+                            if (IsHeld(uid))
+                            {
+                                (deferred ??= []).Add(uid);
+                                continue;
+                            }
+
                             foreach (var inst in value)
                                 if (EntityStores.Map.TryGetValue(inst.GetType(), out var store))
                                     store.Update(conn, inst);
+                        }
 
                 Exec(conn, "COMMIT");
+                if (deferred != null)
+                {
+                    foreach (var uid in deferred) MarkDirty(uid);
+                    _heldRetryPending = true;
+                }
 
                 var t = (DateTime.Now - prev).TotalSeconds;
                 logger.Info(I18NManager.Translate("Server.ServerInfo.SaveDatabase",
@@ -490,23 +525,118 @@ public class DatabaseHelper
 
     public void SaveUidData(int uid)
     {
+        // Wait outside every lock: the holder may need PersistenceLock to finish.
+        if (!WaitForHoldRelease(uid))
+        {
+            MarkDirty(uid);
+            _heldRetryPending = true;
+            logger.Debug($"UID {uid} stayed held by a reward operation; its save was deferred to the next flush");
+            return;
+        }
+
         lock (PersistenceLock)
         {
+            DbConnection? conn = null;
             try
             {
                 if (!UidInstanceMap.TryGetValue(uid, out var value)) return;
-                using var conn = Open();
+                conn = Open();
                 lock (value)
+                {
+                    if (IsHeld(uid))
+                    {
+                        MarkDirty(uid);
+                        _heldRetryPending = true;
+                        return;
+                    }
+
+                    // One transaction for all of the UID's rows, so a crash cannot leave the inventory and the mission
+                    // reward record from different moments on disk.
+                    Exec(conn, "BEGIN");
                     foreach (var inst in value)
                         if (EntityStores.Map.TryGetValue(inst.GetType(), out var store))
                             store.Update(conn, inst);
+                    Exec(conn, "COMMIT");
+                }
 
                 ClearDirty(uid);
             }
             catch (Exception e)
             {
+                if (conn != null)
+                    try { Exec(conn, "ROLLBACK"); }
+                    catch { /* no active transaction */ }
                 logger.Error(I18NManager.Translate("Server.Log.PlayerSaveFailed", uid.ToString()), e);
             }
+            finally
+            {
+                conn?.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Keeps every flush from serializing <paramref name="uid" />'s rows until the returned hold is disposed. A reward
+    ///     operation holds its UID while it credits items and records the payment, so the periodic flush, SaveUidData and
+    ///     the partial writers can never persist one without the other. Holds nest and never block the holder; a flush
+    ///     that meets a held UID defers it and retries within a second.
+    /// </summary>
+    public static FlushHold HoldFlush(int uid)
+    {
+        lock (HoldLock) FlushHolds[uid] = FlushHolds.GetValueOrDefault(uid) + 1;
+        // A flush already serializing this UID holds its UID lock; wait it out, so everything the holder mutates from
+        // here on is seen only by later flushes. A flush that checks afterwards sees the hold and defers.
+        if (UidInstanceMap.TryGetValue(uid, out var list))
+            lock (list) { }
+        return new FlushHold(uid);
+    }
+
+    private static bool IsHeld(int uid)
+    {
+        lock (HoldLock) return FlushHolds.ContainsKey(uid);
+    }
+
+    private static void ReleaseHold(int uid)
+    {
+        lock (HoldLock)
+        {
+            if (!FlushHolds.TryGetValue(uid, out var count)) return;
+            if (count <= 1) FlushHolds.Remove(uid);
+            else FlushHolds[uid] = count - 1;
+            Monitor.PulseAll(HoldLock);
+        }
+    }
+
+    /// <summary>Waits, with no other lock held, until <paramref name="uid" /> has no hold. False on timeout.</summary>
+    private static bool WaitForHoldRelease(int uid)
+    {
+        var deadline = DateTime.UtcNow + HoldWaitTimeout;
+        lock (HoldLock)
+            while (FlushHolds.ContainsKey(uid))
+            {
+                var left = deadline - DateTime.UtcNow;
+                if (left <= TimeSpan.Zero) return false;
+                Monitor.Wait(HoldLock, left);
+            }
+
+        return true;
+    }
+
+    /// <summary>The rows a reward operation changes together; partial writers must respect its hold.</summary>
+    private static bool IsRewardProtected(BaseDatabaseDataHelper instance) =>
+        instance is Inventory.InventoryData or MissionData;
+
+    /// <summary>Scope of <see cref="HoldFlush" />.</summary>
+    public sealed class FlushHold : IDisposable
+    {
+        private readonly int _uid;
+        private int _released;
+
+        internal FlushHold(int uid) => _uid = uid;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) == 0) ReleaseHold(_uid);
         }
     }
 
