@@ -7,6 +7,6 @@ public class PacketGetDiceCombatSystemDataScRsp : BasePacket
 {
     public PacketGetDiceCombatSystemDataScRsp(PlayerInstance player) : base(CmdIds.GetDiceCombatSystemDataScRsp)
     {
-        SetData(player.ActivityManager!.DiceCombat.BuildSystemDataPayload());
+        SetData(player.ActivityManager!.DiceCombat.Snapshot);
     }
 }
