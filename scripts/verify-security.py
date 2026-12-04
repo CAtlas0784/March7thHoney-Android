@@ -38,7 +38,7 @@ def main():
                  'InventoryRegression', 'SourceGenRegression', 'UnlockRegression', 'ReacceptRegression',
                  'CustomValueRegression', 'StoryLineLifecycleRegression', 'TrialAvatarRegression',
                  'RemoteControlRegression', 'MissionGraphRegression', 'PredicateRegression',
-                 'RewardRegression']:
+                 'RewardRegression', 'TeleportUnlockRegression']:
         project = f'scripts/{name}/{name}.csproj'
         run(['dotnet', 'build', project, '-c', 'Release', '-m:1', '-p:UseSharedCompilation=false'])
         run(['dotnet', 'run', '--project', project, '-c', 'Release', '--no-build', '--no-restore'])
