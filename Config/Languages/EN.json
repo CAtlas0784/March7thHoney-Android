@@ -439,6 +439,7 @@
   "Server.ServerInfo.UnhandledException": "An unhandled exception occurred: {0}",
   "Server.ServerInfo.UnloadedItems": "Unloaded all {0}.",
   "Server.ServerInfo.UpdatedItem": "Updated {0}.",
+  "Server.ServerInfo.CompactedQuests": "Dropped {0} untouched quest records from {1} players.",
   "Server.ServerInfo.WaitForAllDone": "Cannot enter the game yet. Please wait until all items are loaded before trying again.",
   "Server.ServerInfo.WaitingItem": "Waiting for process {0} to complete...",
   "Server.Log.BannerEntryInvalid": "Skipped an invalid banner entry in {0}: {1}",

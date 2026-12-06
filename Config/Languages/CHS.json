@@ -439,6 +439,7 @@
   "Server.ServerInfo.UnhandledException": "发生未经处理的异常：{0}",
   "Server.ServerInfo.UnloadedItems": "卸载了所有 {0}。",
   "Server.ServerInfo.UpdatedItem": "已更新 {0}。",
+  "Server.ServerInfo.CompactedQuests": "已清理 {1} 名玩家的 {0} 条未变动任务记录。",
   "Server.ServerInfo.WaitForAllDone": "现在还不可以进入游戏，请等待所有项目加载完成后再试",
   "Server.ServerInfo.WaitingItem": "正在等待进程 {0} 完成…",
   "Server.Log.BannerEntryInvalid": "已跳过 {0} 中无效的卡池条目：{1}",
