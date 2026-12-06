@@ -23,7 +23,12 @@ public class CommandMission : ICommand
 
         var mission = arg.Target!.Player!.MissionManager!;
         var count = mission.GetRunningSubMissionIdList().Count;
-        foreach (var id in mission.GetRunningSubMissionIdList()) await mission.FinishSubMission(id);
+        // One Story Line evaluation for the whole batch: per-mission evaluation would enter and leave
+        // every line the batch passes through, each with its own teleport and lineup swap.
+        await arg.Target.Player!.StoryLineManager!.RunDeferred(async () =>
+        {
+            foreach (var id in mission.GetRunningSubMissionIdList()) await mission.FinishSubMission(id);
+        });
         await arg.SendMsg(I18NManager.Translate("Game.Command.Mission.AllRunningMissionsFinished", count.ToString()));
     }
 
@@ -309,9 +314,9 @@ public class CommandMission : ICommand
                 await arg.SendMsg(I18NManager.Translate("Game.Command.Mission.MissionEnabledForPlayer"));
             }
 
+            // ReAcceptMainMission persists the new track and pushes the tracker response itself;
+            // writing it here again would emit a second response for one command.
             await player.MissionManager.ReAcceptMainMission(missionId);
-            player.MissionManager.Data.TrackingMainMissionId = missionId;
-            DatabaseHelper.MarkDirty(player.Uid);
             await arg.SendMsg(I18NManager.Translate("Game.Command.Mission.StartFromMission", missionId.ToString()));
 
             if (!wasEnabled)
@@ -430,8 +435,7 @@ public class CommandMission : ICommand
         return GameData.MainMissionData.ContainsKey(missionId);
     }
 
-    // Gate for the subcommands that read or edit real mission state. It checks the PLAYER's switch, not
-    // the server config, so everything works again once /mission start has turned the system on for them.
+    // Check the player's override, not just server config: /mission start can enable missions per player.
     private static async ValueTask<bool> RequireMissionSystem(CommandArg arg)
     {
         if (arg.Target?.Player?.MissionEnabled == true) return true;
@@ -439,8 +443,6 @@ public class CommandMission : ICommand
         return false;
     }
 
-    // Moves the player to the floor the mission takes place on, so "start over from mission X" actually
-    // puts them where X happens instead of leaving them wherever they were standing.
     private static async ValueTask TeleportToMission(CommandArg arg, int missionId)
     {
         var player = arg.Target!.Player!;
@@ -448,8 +450,7 @@ public class CommandMission : ICommand
         var entrance = MissionManager.FindEntranceForFloor(floorId);
         if (entrance != null) await player.EnterScene(entrance.ID, 0, true);
 
-        // EnterScene's return value only reports whether the entry changed, so verify against the floor
-        // the player actually ended up on — being there already is a success, not a failure.
+        // EnterScene reports entry changes; check the floor because already being there is also success.
         if (entrance == null || player.Data.FloorId != floorId)
         {
             await arg.SendMsg(I18NManager.Translate("Game.Command.Mission.NoTeleportTarget", missionId.ToString()));

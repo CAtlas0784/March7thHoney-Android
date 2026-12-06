@@ -27,6 +27,13 @@ public class DatabaseHelper
     // All writers take this before a UID lock. A flush must not hold SQLite's write lock
     // while waiting for a UID lock held by a concurrent deletion waiting for that same database.
     private static readonly object PersistenceLock = new();
+    // Reward flush holds, see HoldFlush. HoldLock is a leaf lock: it is never held while taking another lock, except by
+    // a flush that already holds a UID lock (UID lock -> HoldLock, never the reverse).
+    private static readonly object HoldLock = new();
+    private static readonly Dictionary<int, int> FlushHolds = [];
+    // Set when a flush skipped a held UID, so the save thread retries within a second instead of the next 5 minutes.
+    private static volatile bool _heldRetryPending;
+    private static readonly TimeSpan HoldWaitTimeout = TimeSpan.FromSeconds(10);
     public static long LastSaveTick = DateTime.UtcNow.Ticks;
     public static Thread? SaveThread;
     public static bool LoadAccount;
@@ -34,6 +41,8 @@ public class DatabaseHelper
 
     private static bool _mysql;
     private static string _connString = "";
+    // Set while CreateBatch runs on this thread: SaveInstance queues the new rows here instead of inserting each one.
+    [ThreadStatic] private static List<BaseDatabaseDataHelper>? _batchCreated;
 
     public DatabaseHelper()
     {
@@ -57,7 +66,9 @@ public class DatabaseHelper
         {
             case "sqlite":
                 SQLitePCL.Batteries_V2.Init();
-                var f = new FileInfo(config.Path.DatabasePath + "/" + config.Database.DatabaseName);
+                // The database name always lives inside DatabasePath, even when written with a leading separator.
+                var f = new FileInfo(Path.Combine(config.Path.DatabasePath,
+                    config.Database.DatabaseName.TrimStart('/', '\\')));
                 if (!f.Exists && f.Directory is { Exists: false }) f.Directory.Create();
                 _mysql = false;
                 _connString = $"Data Source={f.FullName}";
@@ -66,11 +77,10 @@ public class DatabaseHelper
                 _mysql = true;
                 var db = config.Database;
                 EnsureMySqlDatabase(db);
-                _connString =
-                    $"Server={db.MySqlHost};Port={db.MySqlPort};Database={db.MySqlDatabase};Uid={db.MySqlUser};Pwd={db.MySqlPassword};";
+                _connString = MySqlConnectionString(db, db.MySqlDatabase);
                 break;
             default:
-                logger.Error("Unsupported database type");
+                logger.Error(I18NManager.Translate("Server.Log.DatabaseTypeUnsupported"));
                 return;
         }
 
@@ -142,14 +152,27 @@ public class DatabaseHelper
         }
         catch (Exception e)
         {
-            logger.Error("WarmupFormatters failed", e);
+            logger.Debug("WarmupFormatters failed", e);
         }
+    }
+
+    /// <summary>The server connection, on <paramref name="database" /> or on none for server-level commands.</summary>
+    private static string MySqlConnectionString(DatabaseConfig db, string? database)
+    {
+        var builder = new MySqlConnectionStringBuilder
+        {
+            Server = db.MySqlHost,
+            Port = (uint)db.MySqlPort,
+            UserID = db.MySqlUser,
+            Password = db.MySqlPassword
+        };
+        if (database != null) builder.Database = database;
+        return builder.ConnectionString;
     }
 
     private static void EnsureMySqlDatabase(DatabaseConfig db)
     {
-        using var conn = new MySqlConnection(
-            $"Server={db.MySqlHost};Port={db.MySqlPort};Uid={db.MySqlUser};Pwd={db.MySqlPassword};");
+        using var conn = new MySqlConnection(MySqlConnectionString(db, null));
         conn.Open();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = $"CREATE DATABASE IF NOT EXISTS `{db.MySqlDatabase}`";
@@ -168,7 +191,8 @@ public class DatabaseHelper
 
     public T? GetInstance<T>(int uid) where T : class
     {
-        var list = UidInstanceMap.GetOrAdd(uid, static _ => []);
+        // A read must not add a map entry: callers look up uids taken from client packets.
+        if (!UidInstanceMap.TryGetValue(uid, out var list)) return null;
         lock (list) return list.OfType<T>().FirstOrDefault();
     }
 
@@ -180,6 +204,80 @@ public class DatabaseHelper
         instance = new T { Uid = uid };
         SaveInstance(instance);
         return instance;
+    }
+
+    /// <summary>
+    ///     Insert the rows that <paramref name="create" /> saves in one transaction after it returns. A new player creates
+    ///     dozens of rows, and one commit per row takes seconds on a disk with slow flushes. The rows are in memory as
+    ///     soon as they are saved; if <paramref name="create" /> or the insert fails they are dropped again, so the next
+    ///     attempt creates them anew.
+    /// </summary>
+    public static void CreateBatch(Action create)
+    {
+        if (_batchCreated != null) throw new InvalidOperationException("CreateBatch does not nest");
+        var created = new List<BaseDatabaseDataHelper>();
+        _batchCreated = created;
+        try
+        {
+            create();
+        }
+        catch
+        {
+            Forget(created);
+            throw;
+        }
+        finally
+        {
+            _batchCreated = null;
+        }
+
+        if (created.Count == 0) return;
+        lock (PersistenceLock)
+        {
+            try
+            {
+                using var conn = Open();
+                Exec(conn, "BEGIN");
+                try
+                {
+                    foreach (var instance in created)
+                    {
+                        // A reset or deletion since the row was queued dropped it from memory; inserting it anyway
+                        // would leave a row that the next GetInstanceOrCreateNew collides with.
+                        if (!IsCached(instance))
+                            throw new InvalidOperationException("Player data was reset or deleted");
+                        if (EntityStores.Map.TryGetValue(instance.GetType(), out var store))
+                            store.Insert(conn, instance);
+                    }
+
+                    Exec(conn, "COMMIT");
+                }
+                catch
+                {
+                    try { Exec(conn, "ROLLBACK"); }
+                    catch (Exception error) { logger.Error(I18NManager.Translate("Server.Log.DatabaseRollbackFailed"), error); }
+                    throw;
+                }
+            }
+            catch
+            {
+                Forget(created);
+                throw;
+            }
+        }
+    }
+
+    private static bool IsCached(BaseDatabaseDataHelper instance)
+    {
+        if (!UidInstanceMap.TryGetValue(instance.Uid, out var list)) return false;
+        lock (list) return list.Any(row => ReferenceEquals(row, instance));
+    }
+
+    private static void Forget(List<BaseDatabaseDataHelper> created)
+    {
+        foreach (var instance in created)
+            if (UidInstanceMap.TryGetValue(instance.Uid, out var list))
+                lock (list) list.Remove(instance);
     }
 
     public static List<T>? GetAllInstance<T>() where T : class
@@ -205,7 +303,11 @@ public class DatabaseHelper
             {
                 if (IsPlayerData(instance) && list.OfType<DeletedAccountData>().Any())
                     throw new InvalidOperationException("Account has been deleted");
-                if (EntityStores.Map.TryGetValue(instance.GetType(), out var store))
+                if (_batchCreated is { } batch)
+                {
+                    batch.Add(instance);
+                }
+                else if (EntityStores.Map.TryGetValue(instance.GetType(), out var store))
                 {
                     using var conn = Open();
                     store.Insert(conn, instance);
@@ -221,8 +323,9 @@ public class DatabaseHelper
         lock (list) return list.OfType<DeletedAccountData>().Any();
     }
 
+    // An entity without a generated store is treated as player data, the safe side for account deletion.
     private static bool IsPlayerData(BaseDatabaseDataHelper instance) =>
-        instance is not (IdentityBlockData or AuthAttemptData or DeletedAccountData);
+        !EntityStores.Map.TryGetValue(instance.GetType(), out var store) || store.IsPlayerData;
 
     public static void UpdateInstanceStrict<T>(T previous, T replacement) where T : BaseDatabaseDataHelper
     {
@@ -243,6 +346,8 @@ public class DatabaseHelper
     public static void UpdateInstancesAtomically(int uid, Action mutate, Action rollback,
         params BaseDatabaseDataHelper[] instances)
     {
+        if (instances.Any(IsRewardProtected) && !WaitForHoldRelease(uid))
+            throw new InvalidOperationException("Database UID is held by a reward operation");
         lock (PersistenceLock)
         {
             if (!UidInstanceMap.TryGetValue(uid, out var list))
@@ -255,6 +360,8 @@ public class DatabaseHelper
                         !ReferenceEquals(list.FirstOrDefault(row => row.GetType() == instance.GetType()), instance) ||
                         !EntityStores.Map.ContainsKey(instance.GetType())))
                     throw new InvalidOperationException("Database instance is unavailable");
+                if (instances.Any(IsRewardProtected) && IsHeld(uid))
+                    throw new InvalidOperationException("Database UID is held by a reward operation");
 
                 using var conn = Open();
                 Exec(conn, "BEGIN");
@@ -267,7 +374,7 @@ public class DatabaseHelper
                 catch
                 {
                     try { Exec(conn, "ROLLBACK"); }
-                    catch (Exception error) { logger.Error("Transaction rollback failed", error); }
+                    catch (Exception error) { logger.Error(I18NManager.Translate("Server.Log.DatabaseRollbackFailed"), error); }
                     finally { rollback(); }
                     throw;
                 }
@@ -282,12 +389,19 @@ public class DatabaseHelper
             try
             {
                 if (!EntityStores.Map.TryGetValue(instance.GetType(), out var store)) return;
+                if (IsRewardProtected(instance) && IsHeld(instance.Uid))
+                {
+                    MarkDirty(instance.Uid);
+                    _heldRetryPending = true;
+                    return;
+                }
+
                 using var conn = Open();
                 store.Update(conn, instance);
             }
             catch (Exception e)
             {
-                logger.Error("An error occurred while saving the database", e);
+                logger.Error(I18NManager.Translate("Server.Log.DatabaseSaveFailed"), e);
             }
         }
     }
@@ -335,7 +449,7 @@ public class DatabaseHelper
 
     public void CalcSaveDatabase()
     {
-        if (LastSaveTick + TimeSpan.TicksPerMinute * 5 > DateTime.UtcNow.Ticks) return;
+        if (!_heldRetryPending && LastSaveTick + TimeSpan.TicksPerMinute * 5 > DateTime.UtcNow.Ticks) return;
         SaveDatabase();
     }
 
@@ -345,6 +459,8 @@ public class DatabaseHelper
         {
             // Drained up front so concurrent MarkDirty calls during the flush are kept for the next cycle.
             var uids = DrainDirty();
+            _heldRetryPending = false;
+            List<int>? deferred = null;
 
             DbConnection? conn = null;
             try
@@ -356,11 +472,26 @@ public class DatabaseHelper
                 foreach (var uid in uids)
                     if (UidInstanceMap.TryGetValue(uid, out var value))
                         lock (value)
+                        {
+                            // A held UID is mid-reward: its inventory and mission rows must not be captured apart.
+                            // The check sits inside the UID lock that HoldFlush waits on, so it cannot race a new hold.
+                            if (IsHeld(uid))
+                            {
+                                (deferred ??= []).Add(uid);
+                                continue;
+                            }
+
                             foreach (var inst in value)
                                 if (EntityStores.Map.TryGetValue(inst.GetType(), out var store))
                                     store.Update(conn, inst);
+                        }
 
                 Exec(conn, "COMMIT");
+                if (deferred != null)
+                {
+                    foreach (var uid in deferred) MarkDirty(uid);
+                    _heldRetryPending = true;
+                }
 
                 var t = (DateTime.Now - prev).TotalSeconds;
                 logger.Info(I18NManager.Translate("Server.ServerInfo.SaveDatabase",
@@ -368,7 +499,7 @@ public class DatabaseHelper
             }
             catch (Exception e)
             {
-                logger.Error("An error occurred while saving the database", e);
+                logger.Error(I18NManager.Translate("Server.Log.DatabaseSaveFailed"), e);
                 // Roll back so the pooled connection isn't returned mid-transaction.
                 if (conn != null)
                     try { Exec(conn, "ROLLBACK"); }
@@ -394,23 +525,118 @@ public class DatabaseHelper
 
     public void SaveUidData(int uid)
     {
+        // Wait outside every lock: the holder may need PersistenceLock to finish.
+        if (!WaitForHoldRelease(uid))
+        {
+            MarkDirty(uid);
+            _heldRetryPending = true;
+            logger.Debug($"UID {uid} stayed held by a reward operation; its save was deferred to the next flush");
+            return;
+        }
+
         lock (PersistenceLock)
         {
+            DbConnection? conn = null;
             try
             {
                 if (!UidInstanceMap.TryGetValue(uid, out var value)) return;
-                using var conn = Open();
+                conn = Open();
                 lock (value)
+                {
+                    if (IsHeld(uid))
+                    {
+                        MarkDirty(uid);
+                        _heldRetryPending = true;
+                        return;
+                    }
+
+                    // One transaction for all of the UID's rows, so a crash cannot leave the inventory and the mission
+                    // reward record from different moments on disk.
+                    Exec(conn, "BEGIN");
                     foreach (var inst in value)
                         if (EntityStores.Map.TryGetValue(inst.GetType(), out var store))
                             store.Update(conn, inst);
+                    Exec(conn, "COMMIT");
+                }
 
                 ClearDirty(uid);
             }
             catch (Exception e)
             {
-                logger.Error($"An error occurred while saving gameplay data for uid {uid}", e);
+                if (conn != null)
+                    try { Exec(conn, "ROLLBACK"); }
+                    catch { /* no active transaction */ }
+                logger.Error(I18NManager.Translate("Server.Log.PlayerSaveFailed", uid.ToString()), e);
             }
+            finally
+            {
+                conn?.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Keeps every flush from serializing <paramref name="uid" />'s rows until the returned hold is disposed. A reward
+    ///     operation holds its UID while it credits items and records the payment, so the periodic flush, SaveUidData and
+    ///     the partial writers can never persist one without the other. Holds nest and never block the holder; a flush
+    ///     that meets a held UID defers it and retries within a second.
+    /// </summary>
+    public static FlushHold HoldFlush(int uid)
+    {
+        lock (HoldLock) FlushHolds[uid] = FlushHolds.GetValueOrDefault(uid) + 1;
+        // A flush already serializing this UID holds its UID lock; wait it out, so everything the holder mutates from
+        // here on is seen only by later flushes. A flush that checks afterwards sees the hold and defers.
+        if (UidInstanceMap.TryGetValue(uid, out var list))
+            lock (list) { }
+        return new FlushHold(uid);
+    }
+
+    private static bool IsHeld(int uid)
+    {
+        lock (HoldLock) return FlushHolds.ContainsKey(uid);
+    }
+
+    private static void ReleaseHold(int uid)
+    {
+        lock (HoldLock)
+        {
+            if (!FlushHolds.TryGetValue(uid, out var count)) return;
+            if (count <= 1) FlushHolds.Remove(uid);
+            else FlushHolds[uid] = count - 1;
+            Monitor.PulseAll(HoldLock);
+        }
+    }
+
+    /// <summary>Waits, with no other lock held, until <paramref name="uid" /> has no hold. False on timeout.</summary>
+    private static bool WaitForHoldRelease(int uid)
+    {
+        var deadline = DateTime.UtcNow + HoldWaitTimeout;
+        lock (HoldLock)
+            while (FlushHolds.ContainsKey(uid))
+            {
+                var left = deadline - DateTime.UtcNow;
+                if (left <= TimeSpan.Zero) return false;
+                Monitor.Wait(HoldLock, left);
+            }
+
+        return true;
+    }
+
+    /// <summary>The rows a reward operation changes together; partial writers must respect its hold.</summary>
+    private static bool IsRewardProtected(BaseDatabaseDataHelper instance) =>
+        instance is Inventory.InventoryData or MissionData;
+
+    /// <summary>Scope of <see cref="HoldFlush" />.</summary>
+    public sealed class FlushHold : IDisposable
+    {
+        private readonly int _uid;
+        private int _released;
+
+        internal FlushHold(int uid) => _uid = uid;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) == 0) ReleaseHold(_uid);
         }
     }
 
@@ -484,7 +710,7 @@ public class DatabaseHelper
 
     public void UpgradeDatabase()
     {
-        logger.Info("Upgrading database...");
+        logger.Info(I18NManager.Translate("Server.Log.DatabaseUpgrading"));
         foreach (var instance in GetAllInstance<MissionData>() ?? []) instance.MoveFromOld();
     }
 }

@@ -77,7 +77,8 @@ public partial class SceneInstance
                ?? 0;
     }
 
-    // 客户端不会自己套用资源里的楼层存档默认值, 缺省即 0, 关卡图会走错分支
+    // The client does not apply the floor saved-value defaults from the resources by itself: a value that is not sent
+    // is 0, and the level graph then takes the wrong branch.
     private IEnumerable<(string Name, int DefaultValue)> ResolveFloorSavedValueDefaults()
     {
         var dimension = FloorInfo?.DimensionList.Find(x => x.ID == ResolveDimensionId());
@@ -93,7 +94,7 @@ public partial class SceneInstance
         var persisted = Player.SceneData!.FloorSavedData.GetValueOrDefault(FloorId, []);
 
         foreach (var (name, defaultValue) in ResolveFloorSavedValueDefaults())
-            if (defaultValue != 0)
+            if (!string.IsNullOrEmpty(name))
                 result[name] = defaultValue;
 
         // Preserve the floor-wide activity-entry compatibility defaults. Platform-only stage
@@ -108,7 +109,7 @@ public partial class SceneInstance
         if (exposeActivityEntries)
             foreach (var value in FloorInfo?.FloorSavedValue ?? [])
                 if (value.DefaultValue == 0 && !value.Name.Contains("_IsHidden") && !persisted.ContainsKey(value.Name)
-                    && !(missionEnabled && IsMainMissionStateValue(value.Name)))
+                    && !(missionEnabled && IsMainMissionStateValue(FloorId, value.Name)))
                     result[value.Name] = 1;
 
         foreach (var (key, value) in persisted)
@@ -117,9 +118,16 @@ public partial class SceneInstance
         return result;
     }
 
-    private static bool IsMainMissionStateValue(string name)
+    // FSV_FinishMainLine* / FSV_LockMainLine* name main story progress, so they follow the same rule on every floor.
+    // FSV_Final* does not name its owner; it is left to the story only on the FiveDim floors where forcing it was
+    // seen to break the 4.7 main story (20571001, 20572001) and keeps the activity default elsewhere.
+    private static bool IsMainMissionStateValue(int floorId, string name)
     {
-        return name is "SceneStateByMainMission" or "WorldStateByMainMission";
+        return name is "SceneStateByMainMission" or "WorldStateByMainMission" ||
+               name.StartsWith("FSV_FinishMainLine", StringComparison.OrdinalIgnoreCase) ||
+               name.StartsWith("FSV_LockMainLine", StringComparison.OrdinalIgnoreCase) ||
+               (floorId is 20571001 or 20572001 &&
+                name.StartsWith("FSV_Final", StringComparison.OrdinalIgnoreCase));
     }
 
     // Initial snapshots and LOADED notifications must describe the same complete group.
@@ -131,7 +139,12 @@ public partial class SceneInstance
             .GetValueOrDefault(groupId, []);
         foreach (var property in properties?.Values.Where(value => value.Side != GroupPropertySideEnum.ClientOnly) ?? [])
             group.BANBECDCDHG[property.Name] = saved.GetValueOrDefault(property.Name, property.DefaultValue);
-        group.EntityList.AddRange(Entities.Values.Where(entity => entity.GroupId == groupId)
+        // An IsClientOnly prop is created by the client from its own level data, keyed by (group, inst). A server
+        // copy collides on insert and aborts that prop's registration: floor 43301001 map rotation volumes
+        // 4/300001 and 22/300003 then "do not exist" and the dreamscape door never opens. Official 4.7 ships none
+        // of the dump's IsClientOnly props on any captured floor (group 4 there carries no entity at all).
+        group.EntityList.AddRange(Entities.Values
+            .Where(entity => entity.GroupId == groupId && entity is not EntityProp { PropInfo.IsClientOnly: true })
             .Select(entity => entity.ToProto()));
         return group;
     }
@@ -177,11 +190,8 @@ public partial class SceneInstance
             sceneInfo.LeaderEntityId = (uint)LeaderEntityId;
         }
 
-        // 4.3 client refuses SummonUnit entities inside Challenge-type scenes
-        // (ChallengePeak / Challenge endgame) — it stops processing
-        // EnterSceneByServerScNotify and the player gets stuck at the loading
-        // step. ExtraMpCount (e.g. Phainon's +3 max sp) is a separate ability
-        // action on LineupData, so skipping dispatch here does not affect it.
+        // The 4.3 client hangs loading Challenge scenes if EnterSceneByServerScNotify includes summons.
+        // ExtraMpCount (e.g. Phainon's +3 max SP) is applied separately through LineupData.
         if (Excel.PlaneType != PlaneTypeEnum.Challenge)
             foreach (var summonUnit in SummonUnit.Values) playerGroupInfo.EntityList.Add(summonUnit.ToProto());
 

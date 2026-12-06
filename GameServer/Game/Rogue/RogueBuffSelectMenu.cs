@@ -1,4 +1,4 @@
-using March7thHoney.Data.Custom;
+using March7thHoney.Data.Excel;
 
 namespace March7thHoney.GameServer.Game.Rogue;
 
@@ -29,6 +29,12 @@ public class RogueBuffSelectMenu
         var menu = new RogueBuffSelectMenu { Pool = pool, OfferSize = offerSize, RerollLimit = rerollLimit };
         menu.Draw(inst);
         return menu;
+    }
+
+    /// <summary>A draft whose cards were dealt before a relog: the same cards, with the reroll available again.</summary>
+    public static RogueBuffSelectMenu Restore(List<BaseRogueBuffExcel> pool, List<BaseRogueBuffExcel> offer)
+    {
+        return new RogueBuffSelectMenu { Pool = pool, RerollLimit = DefaultRerollLimit, SelectBuffs = offer };
     }
 
     public bool Reroll(RogueInstance inst)

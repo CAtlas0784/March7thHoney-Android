@@ -152,17 +152,8 @@ public partial class RogueManager
 
     private async ValueTask FinishTutorialRoom(RogueInstance inst)
     {
-        if (inst.MapId != 2 || !IsTutorialRoomCleared(inst) || inst.GetCurrentRoom() is not { } room ||
-            room.Status == RogueRoomStatus.Finish) return;
-        room.Status = RogueRoomStatus.Finish;
-        await Player.SendPacket(new PacketSyncRogueMapRoomScNotify(inst));
-        foreach (var siteId in room.NextSiteIds)
-            if (inst.Rooms.TryGetValue(siteId, out var next))
-            {
-                next.Status = RogueRoomStatus.Unlock;
-                await Player.SendPacket(new PacketRogueScRsp(March7thHoney.Kcp.CmdIds.SyncRogueMapRoomScNotify,
-                    new SyncRogueMapRoomScNotify { MapId = (uint)inst.MapId, HNEANMNJHDB = BuildRoom(next, next.Status) }));
-            }
+        if (inst.MapId != 2 || !IsTutorialRoomCleared(inst)) return;
+        await FinishCurrentRoom(inst);
     }
 
     public async ValueTask ResumeTutorialVictoryNotification()

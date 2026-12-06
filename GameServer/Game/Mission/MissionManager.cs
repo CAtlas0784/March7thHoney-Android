@@ -12,9 +12,12 @@ using March7thHoney.GameServer.Game.Battle;
 using March7thHoney.GameServer.Game.DailyActive;
 using March7thHoney.GameServer.Game.Mission.FinishAction;
 using March7thHoney.GameServer.Game.Mission.FinishType;
+using March7thHoney.GameServer.Game.Mission.FinishType.Handler;
 using March7thHoney.GameServer.Game.Player;
+using March7thHoney.GameServer.Game.Player.Components;
+using March7thHoney.GameServer.Game.Scene;
 using March7thHoney.GameServer.Game.Scene.Entity;
-using March7thHoney.GameServer.Game.Task;
+using March7thHoney.GameServer.Game.LevelTasks;
 using March7thHoney.GameServer.Server.Packet.Send.HeartDial;
 using March7thHoney.GameServer.Server.Packet.Send.Mission;
 using March7thHoney.GameServer.Server.Packet.Send.PlayerSync;
@@ -72,14 +75,9 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
 
         Data.SetMainMissionStatus(missionId, MissionPhaseEnum.Accept);
 
-        // A "Gap" row with no MissionInfo wiring is a display-only transition entry (e.g. the
-        // Trailblaze chain 1054400/1054402/1054403 and the beat missions 1054407/1054408/1054409):
-        // it has no start subs and no finish gate, so FinishSubMission can never close it and every
-        // successor whose TakeParam is MultiSequence on it stalls forever. Auto-finish it on accept
-        // so the chain cascades the way the official server advances it — FinishMainMission re-runs
-        // AcceptMainMissionByCondition, which picks up the next stage in the same pass.
-        // Deliberately restricted to Gap: a Main-type mission with a missing MissionInfo is playable
-        // content (or a resource-dump gap) and must never be silently skipped.
+        // Unwired Gap rows have no start subs or finish gate (e.g. 1054400/1054402/1054403 and 1054407/1054408/1054409).
+        // Finish on accept so MultiSequence successors can advance in the same pass, as on the official server.
+        // Never skip Main rows: missing MissionInfo can mean an incomplete resource dump.
         if (mission.IsDisplayOnlyGap)
         {
             await FinishMainMission(missionId);
@@ -91,7 +89,7 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             list.Add(await AcceptSubMission(i, sendPacket));
         if (missionId == 1000400)
         {
-            await Player.AddAvatar(1003);
+            await Player.AvatarManager!.AddAvatar(1003);
             await Player.LineupManager!.AddAvatarToCurTeam(1003);
         }
 
@@ -174,6 +172,8 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
 
         GameData.MainMissionData.TryGetValue(missionId, out var mission);
         if (mission == null) return [];
+        // Re-accepting abandons this mission's current run, so its handover must not survive the reset.
+        Player.GetComponentOrDefault<RemoteControlComponent>()?.ClearRemoteControl(missionId);
         MissionSync sync = new();
 
         foreach (var subMission in mission.SubMissionIds.Where(id => !IsCompletedActivitySubMission(id)))
@@ -186,14 +186,30 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
                 });
 
         foreach (var subMission in
-                 mission.SubMissionIds.Where(id => !IsCompletedActivitySubMission(id))) Data.SetSubMissionStatus(subMission, MissionPhaseEnum.None); // reset
+                 mission.SubMissionIds.Where(id => !IsCompletedActivitySubMission(id)))
+        {
+            Data.SetSubMissionStatus(subMission, MissionPhaseEnum.None); // reset
+            // Re-accept restarts this run. RemoveMainMission and the Rogue tutorial replay both clear the
+            // counter as well; leaving it here would report an already-complete objective on the next sync.
+            Data.SubMissionProgressDict.TryRemove(subMission, out _);
+        }
 
+        // The new run pays its sub rewards again, so the previous run's payout record must not suppress them.
+        ForgetPaidSubRewards(mission.SubMissionIds);
         Data.SetMainMissionStatus(missionId, MissionPhaseEnum.None); // reset
+        // The custom values belong to the run that just ended. Keeping them would make an AddCustomValue
+        // finish action of the new run count on top of the old total.
+        if (Data.MainMissionCustomValues.TryRemove(missionId, out _)) MarkDirty();
         MissionSyncBuilder.NoteRemovedMain(sync, missionId);
         MissionSyncBuilder.Finalize(sync);
         await Player.SendPacket(new PacketPlayerSyncScNotify(sync));
 
-        return await AcceptMainMission(missionId, sendPacket);
+        var accepted = await AcceptMainMission(missionId, sendPacket);
+        // A forced re-accept is a server-authoritative change of the tracked objective. Use the same
+        // response a client track request receives, otherwise the navigator keeps the previous mission
+        // until the client happens to re-pull mission data.
+        await SetTrackingMainMissionId(missionId, sendPacket);
+        return accepted;
     }
 
     /// <summary>
@@ -285,20 +301,23 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             var resolved = ResolveTrackingMainMissionId(0);
             if (resolved != tracked)
             {
+                // Writing a zero is also a change. Without marking it, the cleared tracker would never
+                // reach the database when no other manager dirties the uid in this repair cycle.
                 Data.TrackingMainMissionId = resolved;
-                report.RetrackedTo = resolved;
+                if (resolved > 0) report.RetrackedTo = resolved;
+                else report.TrackingCleared = true;
             }
         }
 
         if (report.Changed) MarkDirty();
 
         if (report.Resumed.Count > 0 || report.Closed.Count > 0)
-            Logger.Info($"Repaired stalled mission state for uid {Player.Uid}: " +
+            Logger.Debug($"Repaired stalled mission state for uid {Player.Uid}: " +
                         $"resumed [{string.Join(", ", report.Resumed)}], closed [{string.Join(", ", report.Closed)}]" +
                         (report.RetrackedTo > 0 ? $", tracking -> {report.RetrackedTo}" : ""));
 
         if (report.Stalled.Count > 0)
-            Logger.Warn($"uid {Player.Uid} has {report.Stalled.Count} accepted main mission(s) with no " +
+            Logger.Debug($"uid {Player.Uid} has {report.Stalled.Count} accepted main mission(s) with no " +
                         $"runnable sub-mission left: [{string.Join(", ", report.Stalled)}]. Their sub-mission " +
                         "graph is missing or their gate is unreachable, so they block every successor - " +
                         "restore the graph (Config/Custom/MissionInfoOverride.json or a resource rebuild), " +
@@ -315,21 +334,27 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
     {
         var gate = main.MissionInfo.FinishSubMissionList;
 
-        // Neither sub-missions nor a finish gate: there is no objective to run and no condition that
-        // could ever close it. Besides the display-only Gap rows, the 4.5.0 tree has eight Branch rows in
-        // that shape (4010146, 4010241-4010246, 4011800). Closing them skips nothing, because there is
-        // nothing there. Deliberately limited to Branch/Gap: on a Main-type row - and on Unknown, which
-        // is what a Resource.bin predating the Type column restores to - an empty graph means a truncated
-        // dump, and auto-closing that would silently eat playable content.
+        // Only empty Branch/Gap rows have nothing to run (4.5.0 examples: 4010146, 4010241–4010246, 4011800).
+        // For Main or Unknown (including caches predating Type), an empty graph can mean an incomplete dump.
         var empty = main.MissionInfo.SubMissionList.Count == 0 && gate.Count == 0 &&
                     main.Type is MainMissionTypeEnum.Branch or MainMissionTypeEnum.Gap;
 
         var satisfied = main.IsDisplayOnlyGap || empty ||
-                        (gate.Count > 0 && gate.All(x => GetSubMissionStatus(x) == MissionPhaseEnum.Finish));
+                        (gate.Count > 0 && gate.All(IsSubMissionSettled));
         if (!satisfied) return false;
 
         await FinishMainMission(mainId);
         return Data.GetMainMissionStatus(mainId) == MissionPhaseEnum.Finish;
+    }
+
+    /// <summary>
+    ///     Whether a sub-mission no longer holds its main mission open. Cancel is terminal (a deleted sub can
+    ///     be neither accepted nor finished again), so a finish gate that lists one would never be met if only
+    ///     Finish counted. SubMissionFinishCnt counts Cancel the same way.
+    /// </summary>
+    private bool IsSubMissionSettled(int subMissionId)
+    {
+        return GetSubMissionStatus(subMissionId) is MissionPhaseEnum.Finish or MissionPhaseEnum.Cancel;
     }
 
     private bool HasRunningSubMission(int mainMissionId)
@@ -368,6 +393,7 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             });
         }
 
+        ForgetPaidSubRewards(mission.SubMissionIds);
         MissionSyncBuilder.NoteRemovedMain(sync, missionId);
         MissionSyncBuilder.Finalize(sync);
         if (sendPacket) await Player.SendPacket(new PacketPlayerSyncScNotify(sync));
@@ -388,7 +414,7 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
         if (Data.GetSubMissionStatus(missionId) != MissionPhaseEnum.None) return null; // already accepted
 
         Data.SetSubMissionStatus(missionId, MissionPhaseEnum.Accept);
-        if (missionId == 403000222) await RefreshRogueGalleryProps();
+        if (missionId == SceneCompatRules.RogueGalleryUnlockSubMission) await RefreshRogueGalleryProps();
 
         var sync = new MissionSync();
         MissionSyncBuilder.NoteAcceptedSub(sync, missionId);
@@ -400,6 +426,7 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             {
                 await Player.SceneInstance.SyncGroupInfo();
                 await EnsureRunningKillMonsterTargetsVisible();
+                await EnsureRunningFiveDimEntryPropsOpen();
                 await SyncStartedKillMonsterSceneSnapshot(sync);
             }
         }
@@ -427,6 +454,11 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
         Player.TaskManager?.MissionTaskTrigger.TriggerMissionTask(missionId);
 
         RefreshSubMissionSync(sync);
+        // SubMissionTaken conditions become satisfied on acceptance. A silent acceptance must not push
+        // scene or lineup packets through the evaluator; the caller that publishes the merged sync
+        // evaluates instead. During a mission completion the Story Line manager defers this call until
+        // the finish actions have run.
+        if (sendPacket && Player.StoryLineManager != null) await Player.StoryLineManager.EvaluateTransitions();
         return sync;
     }
 
@@ -452,6 +484,9 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
                     });
                 }
 
+        // Release this mission's handover before accepting successors: an accepted successor can start a new
+        // handover in the same completion pass, and a later unscoped clear would erase it.
+        Player.GetComponentOrDefault<RemoteControlComponent>()?.ClearRemoteControl(missionId);
         var mainSync = await AcceptMainMissionByCondition(false);
         MissionSyncBuilder.Merge(sync, mainSync);
 
@@ -462,6 +497,7 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             await Player.SceneInstance.SyncGroupInfo();
             await LoadRunningMissionGroupsForCurrentFloor();
             await EnsureRunningKillMonsterTargetsVisible();
+            await EnsureRunningFiveDimEntryPropsOpen();
             await SyncStartedKillMonsterSceneSnapshot(sync);
         }
 
@@ -479,18 +515,64 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             await HandleFinishType(MissionFinishTypeEnum.FinishDailyMissionCnt);
         }
 
+        // Inside a mission completion this is deferred to the outermost FinishSubMission, which performs
+        // a single evaluation for the whole chain; direct callers evaluate force-finished subs here.
+        if (Player.StoryLineManager != null) await Player.StoryLineManager.EvaluateTransitions();
         await Player.RaidManager!.CheckIfLeaveRaid();
+    }
+
+    public async ValueTask DeleteSubMission(int missionId)
+    {
+        if (!Enabled || missionId <= 0) return;
+        // Only a running sub (or one deleted before) is cancelled. A finished sub keeps its Finish state:
+        // moving it to Cancel would drop it from FinishedSubMissionIds and flip every check that relies on it.
+        var status = Data.GetSubMissionStatus(missionId);
+        if (status is MissionPhaseEnum.None or MissionPhaseEnum.Finish) return;
+
+        Data.SetSubMissionStatus(missionId, MissionPhaseEnum.Cancel);
+        Data.SubMissionProgressDict.Remove(missionId, out _);
+        DatabaseHelper.MarkDirty(Player.Uid);
+
+        var sync = new MissionSync();
+        sync.MissionList.Add(new Proto.Mission
+        {
+            Id = (uint)missionId,
+            Status = MissionStatus.MissionNone
+        });
+        await Player.SendPacket(new PacketPlayerSyncScNotify(sync));
+        if (Player.SceneInstance != null)
+            await Player.SceneInstance.SyncGroupInfo();
     }
 
     public async ValueTask FinishSubMission(int missionId)
     {
-        if (!Enabled || IsCompletedActivitySubMission(missionId)) return;
+        // Successors accepted by this completion would otherwise evaluate Story Line transitions
+        // before the finish actions run, and an automatic finish would pre-empt a configured
+        // ChangeStoryLine exit. Hold the evaluator back and run it once after the whole completion.
+        var storyLine = Player.StoryLineManager;
+        bool finished;
+        storyLine?.BeginDeferral();
+        try
+        {
+            finished = await FinishSubMissionCore(missionId);
+        }
+        finally
+        {
+            storyLine?.EndDeferral();
+        }
+
+        if (finished && storyLine != null) await storyLine.EvaluateTransitions();
+    }
+
+    private async ValueTask<bool> FinishSubMissionCore(int missionId)
+    {
+        if (!Enabled || IsCompletedActivitySubMission(missionId)) return false;
         GameData.SubMissionInfoData.TryGetValue(missionId, out var subMission);
-        if (subMission == null) return;
+        if (subMission == null) return false;
         var mainMissionId = subMission.MainMissionId;
-        if (Data.GetSubMissionStatus(missionId) != MissionPhaseEnum.Accept) return; // not accepted
+        if (Data.GetSubMissionStatus(missionId) != MissionPhaseEnum.Accept) return false; // not accepted
         GameData.MainMissionData.TryGetValue(mainMissionId, out var mainMission); // get main mission
-        if (mainMission == null) return;
+        if (mainMission == null) return false;
         Data.SetSubMissionStatus(missionId, MissionPhaseEnum.Finish); // set finish
 
         await SetMissionProgress(missionId, subMission.SubMissionInfo?.Progress ?? 1);
@@ -517,27 +599,37 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             await Player.SceneInstance.SyncGroupInfo();
             await LoadRunningMissionGroupsForCurrentFloor();
             await EnsureRunningKillMonsterTargetsVisible();
+            await EnsureRunningFiveDimEntryPropsOpen();
             await SyncStartedKillMonsterSceneSnapshot(sync);
         }
 
         await Player.SendPacket(new PacketStartFinishSubMissionScNotify(missionId));
         if (!killSub && Player.SceneInstance != null)
             await Player.SceneInstance.OpenRaidDomainPortals(missionId, true);
+        await ApplyPropStateFinishEffect(subMission.SubMissionInfo);
+        if (Player.SceneInstance != null)
+            await Player.SceneInstance.ApplyStoryLiftUnlock(missionId, subMission.SubMissionInfo?.LevelFloorID ?? 0,
+                true);
 
         if (mainMission.MissionInfo != null)
-            await HandleFinishAction(mainMission.MissionInfo, missionId);
+            await HandleFinishAction(mainMission.MissionInfo, missionId, mainMissionId);
 
         // Get if it should finish main mission
         // get current main mission
         var shouldFinish = true;
         mainMission.MissionInfo?.FinishSubMissionList.ForEach(id =>
         {
-            if (GetSubMissionStatus(id) != MissionPhaseEnum.Finish) shouldFinish = false;
+            if (!IsSubMissionSettled(id)) shouldFinish = false;
         });
 
         foreach (var nextMission in GetRunningSubMissionList())
         {
-            FinishTypeHandlers.TryGetValue(nextMission.FinishType, out var handler);
+            var finishType = FinishTypeHandlers.ContainsKey(nextMission.FinishType)
+                ? nextMission.FinishType
+                : MissionHandlerGroupPropertyValue.MatchesMission(nextMission)
+                    ? MissionFinishTypeEnum.GroupPropertyValue
+                    : nextMission.FinishType;
+            FinishTypeHandlers.TryGetValue(finishType, out var handler);
             if (handler != null) await handler.HandleMissionFinishType(Player, nextMission, null);
         }
 
@@ -547,9 +639,7 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
 
         // handle reward
         await HandleSubMissionReward(missionId);
-        //Player.StoryLineManager!.CheckIfEnterStoryLine();
-        //Player.StoryLineManager!.CheckIfFinishStoryLine();
-
+        return true;
     }
 
     // Accept the sub-missions unlocked by finishing one, honoring AnySequence (OR) / MultiSequence (AND) gates.
@@ -605,7 +695,6 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
     {
         if (missionId == 101140201)
         {
-            // Player.ChangeAvatarPathType(8001, Enums.Avatar.MultiPathAvatarTypeEnum.Knight);
             var list = Player.LineupManager!.GetCurLineup()!.BaseAvatars!
                 .Select(x => x.SpecialAvatarId > 0 ? x.SpecialAvatarId : x.BaseAvatarId).ToList();
             list[list.IndexOf(8001)] = Player.Data.CurrentGender == Gender.Man ? 1008003 : 1008004;
@@ -619,26 +708,53 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             await Player.SendPacket(new PacketHeartDialScriptChangeScNotify(HeartDialUnlockStatus.UnlockAll));
     }
 
-    public async ValueTask HandleFinishAction(MissionInfo info, int subMissionId)
+    public async ValueTask HandleFinishAction(MissionInfo info, int subMissionId, int mainMissionId = 0)
     {
         var subMission = info.SubMissionList.Find(x => x.ID == subMissionId);
         if (subMission == null) return;
 
-        foreach (var action in subMission.FinishActionList ?? []) await HandleFinishAction(action);
+        // FinishSubMission already resolved the authoritative parent id from GameData. Fall back to the
+        // same source for any caller that has not supplied it; MissionInfo.MainMissionID is only set by
+        // the optional override loader and is zero for normally loaded mission graphs.
+        if (mainMissionId <= 0 && GameData.SubMissionInfoData.TryGetValue(subMissionId, out var subData))
+            mainMissionId = subData.MainMissionId;
+        if (mainMissionId <= 0) mainMissionId = info.MainMissionID;
+
+        // SetFloorSavedValue actions run before the other finish actions, so a teleport in the same list
+        // enters a floor whose saved values are already in place.
+        var actions = subMission.FinishActionList ?? [];
+        foreach (var action in actions)
+            if (action.FinishActionType == FinishActionTypeEnum.SetFloorSavedValue)
+                await HandleFinishAction(action, mainMissionId);
+        foreach (var action in actions)
+            if (action.FinishActionType != FinishActionTypeEnum.SetFloorSavedValue)
+                await HandleFinishAction(action, mainMissionId);
     }
 
-    public async ValueTask HandleFinishAction(FinishActionInfo actionInfo)
+    public async ValueTask HandleFinishAction(FinishActionInfo actionInfo, int mainMissionId = 0)
     {
         ActionHandlers.TryGetValue(actionInfo.FinishActionType, out var handler);
         if (handler != null)
-            await handler.OnHandle(actionInfo.FinishActionPara, actionInfo.FinishActionParaString, Player);
+            await handler.OnHandle(actionInfo.FinishActionPara, actionInfo.FinishActionParaString, Player,
+                mainMissionId);
     }
 
     public async ValueTask HandleMissionReward(int mainMissionId)
     {
-        if (Data.ReplayedRogueTutorialRewardIds.Contains(mainMissionId)) return;
+        var itemList = await PayMissionReward(mainMissionId);
+        if (itemList.Count > 0)
+            await Player.SendPacket(new PacketMissionRewardScNotify(mainMissionId, 0, itemList));
+    }
+
+    /// <summary>
+    ///     Credits a finished main's rewards and returns the items its MissionRewardScNotify lists. Split from the
+    ///     send so the notify content can be checked without a connection.
+    /// </summary>
+    public async ValueTask<List<ItemData>> PayMissionReward(int mainMissionId)
+    {
+        if (Data.ReplayedRogueTutorialRewardIds.Contains(mainMissionId)) return [];
         GameData.MainMissionData.TryGetValue(mainMissionId, out var mainMission);
-        if (mainMission == null) return;
+        if (mainMission == null) return [];
         GameData.RewardDataData.TryGetValue(mainMission.RewardID, out var reward);
         var itemList = new List<ItemData>();
 
@@ -650,14 +766,23 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             if (res != null) itemList.Add(res);
         }
 
-        var hCoin = await Player.InventoryManager!.AddItem(1, reward?.Hcoin ?? 0, false);
+        var hCoin = await Player.InventoryManager!.AddItem((int)VirtualItemEnum.Hcoin, reward?.Hcoin ?? 0, false);
         if (hCoin != null) itemList.Add(hCoin);
 
         foreach (var i in mainMission.SubRewardList)
         {
             GameData.RewardDataData.TryGetValue(i, out var rewardDataExcel);
-            var hCoin2 = await Player.InventoryManager!.AddItem(1, rewardDataExcel?.Hcoin ?? 0, false); // hcoin
+            var hCoin2 = await Player.InventoryManager!.AddItem((int)VirtualItemEnum.Hcoin, rewardDataExcel?.Hcoin ?? 0, false); // hcoin
             if (hCoin2 != null) itemList.Add(hCoin2);
+            var ownerSub = FindSubRewardOwner(mainMission, i);
+            if (ownerSub != 0)
+            {
+                // The entry is the SubRewardID of one of this main's subs: it pays once, by whichever of the two
+                // gets there first, and the notify lists the items either way.
+                itemList.AddRange(await PayTrackedSubReward(ownerSub, rewardDataExcel));
+                continue;
+            }
+
             foreach (var item in rewardDataExcel?.GetItems() ?? []) // items
             {
                 GameData.ItemConfigData.TryGetValue(item.Item1, out var itemExcel);
@@ -667,35 +792,161 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             }
         }
 
-
-        if (itemList.Count > 0)
-            await Player.SendPacket(new PacketMissionRewardScNotify(mainMissionId, 0, itemList));
+        return itemList;
     }
 
     public async ValueTask HandleSubMissionReward(int subMissionId)
     {
+        var itemList = await PaySubMissionReward(subMissionId);
+        if (itemList.Count > 0)
+            await Player.SendPacket(new PacketSubMissionRewardScNotify(subMissionId, itemList));
+    }
+
+    /// <summary>Credits a finished sub's SubRewardID and returns the items its SubMissionRewardScNotify lists.</summary>
+    public async ValueTask<List<ItemData>> PaySubMissionReward(int subMissionId)
+    {
         GameData.SubMissionInfoData.TryGetValue(subMissionId, out var subMission);
-        if (subMission == null) return;
-        if (Data.ReplayedRogueTutorialRewardIds.Contains(subMission.MainMissionId)) return;
-        GameData.RewardDataData.TryGetValue(subMission.SubMissionInfo?.SubRewardID ?? 0, out var reward);
+        if (subMission == null) return [];
         var itemList = new List<ItemData>();
 
-        foreach (var item in reward?.GetItems() ?? [])
+        if (!Data.ReplayedRogueTutorialRewardIds.Contains(subMission.MainMissionId))
+        {
+            GameData.RewardDataData.TryGetValue(subMission.SubMissionInfo?.SubRewardID ?? 0, out var reward);
+            itemList.AddRange(await PayTrackedSubReward(subMissionId, reward));
+        }
+
+        // The notify is what draws the "Items Obtained" band, and it also lists the items the sub's
+        // addMissionItem actions handed over (already granted by HandleFinishAction). Official 4.7: finishing
+        // 102110125 sends StartFinishSubMissionScNotify -> PlayerSyncScNotify{140124 x1} ->
+        // SubMissionRewardScNotify{140124 x1}, and a sub that grants nothing gets no notify at all.
+        itemList.AddRange(MissionItemGrants(subMission.SubMissionInfo));
+        return itemList;
+    }
+
+    // What each sub's payout listed, so the main's notify can list the same items without crediting them again.
+    // Display only and not persisted: a restart falls back to plain id/count copies.
+    private readonly Dictionary<int, List<ItemData>> _shownSubRewards = [];
+
+    /// <summary>
+    ///     The first sub of <paramref name="mainMission" /> whose SubRewardID is <paramref name="rewardId" />; 0 for an
+    ///     entry no sub owns (an orphan, always paid by the main). The 4.7 data never shares a reward between subs.
+    /// </summary>
+    private static int FindSubRewardOwner(MainMissionExcel mainMission, int rewardId)
+    {
+        foreach (var subId in mainMission.SubMissionIds)
+            if (GameData.SubMissionInfoData.TryGetValue(subId, out var sub) &&
+                sub.SubMissionInfo?.SubRewardID == rewardId)
+                return subId;
+
+        return 0;
+    }
+
+    /// <summary>
+    ///     Credits a sub's SubRewardID items once. The payout and its record are written under a flush hold, so no save
+    ///     ever holds the items without the record or the record without the items. When the sub is already recorded
+    ///     (or a concurrent payout claimed it) nothing is credited and the items are only returned for the notify.
+    ///     All or nothing: if the inventory cannot take every equipment and relic, nothing is credited and the sub stays
+    ///     unpaid, so a later payout cannot duplicate a partial one.
+    /// </summary>
+    private async ValueTask<List<ItemData>> PayTrackedSubReward(int subMissionId, RewardDataExcel? reward)
+    {
+        var items = reward?.GetItems() ?? [];
+        var shown = new List<ItemData>();
+        if (items.Count == 0) return shown;
+
+        using var hold = DatabaseHelper.HoldFlush(Player.Uid);
+        if (!Data.TryClaimPaidSubReward(subMissionId))
+        {
+            lock (_shownSubRewards)
+                if (_shownSubRewards.TryGetValue(subMissionId, out var earlier))
+                    return earlier.Select(x => x.Clone()).ToList();
+            return items.Select(x => new ItemData { ItemId = x.Item1, Count = x.Item2 }).ToList();
+        }
+
+        if (await LacksRoomFor(items))
+        {
+            Data.ReleasePaidSubReward(subMissionId);
+            return shown;
+        }
+
+        foreach (var item in items)
         {
             GameData.ItemConfigData.TryGetValue(item.Item1, out var itemExcel);
             var res = await Player.InventoryManager!.AddItem(item.Item1, item.Item2,
                 itemExcel?.ItemMainType == ItemMainTypeEnum.AvatarCard); // notify if avatar card
-            if (res != null) itemList.Add(res);
+            if (res != null) shown.Add(res);
         }
 
-        await Player.SendPacket(new PacketSubMissionRewardScNotify(subMissionId, itemList));
+        lock (_shownSubRewards) _shownSubRewards[subMissionId] = shown.Select(x => x.Clone()).ToList();
+        MarkDirty();
+        return shown;
+    }
+
+    /// <summary>Whether every equipment and relic of the reward fits; sends the usual limit notice when not.</summary>
+    private async ValueTask<bool> LacksRoomFor(List<(int, int)> items)
+    {
+        var equipment = 0;
+        var relics = 0;
+        foreach (var item in items)
+        {
+            if (!GameData.ItemConfigData.TryGetValue(item.Item1, out var excel)) continue;
+            if (excel.ItemMainType == ItemMainTypeEnum.Equipment) equipment++;
+            else if (excel.ItemMainType == ItemMainTypeEnum.Relic) relics++;
+        }
+
+        var inventory = Player.InventoryManager!.Data;
+        if (equipment > 0 && inventory.EquipmentItems.Count + equipment > GameConstants.INVENTORY_MAX_EQUIPMENT)
+        {
+            await Player.SendPacket(new March7thHoney.GameServer.Server.Packet.Send.Player.PacketRetcodeNotify(
+                Retcode.RetEquipmentExceedLimit));
+            return true;
+        }
+
+        if (relics > 0 && inventory.RelicItems.Count + relics > GameConstants.INVENTORY_MAX_RELIC)
+        {
+            await Player.SendPacket(new March7thHoney.GameServer.Server.Packet.Send.Player.PacketRetcodeNotify(
+                Retcode.RetRelicExceedLimit));
+            return true;
+        }
+
+        return false;
+    }
+
+    private void ForgetPaidSubRewards(IEnumerable<int> subMissionIds)
+    {
+        var ids = subMissionIds.ToList();
+        lock (_shownSubRewards)
+            foreach (var id in ids) _shownSubRewards.Remove(id);
+        if (Data.ClearPaidSubRewards(ids)) MarkDirty();
+    }
+
+    /// <summary>
+    ///     The (item, count) pairs a sub's addMissionItem / addRecoverMissionItem finish actions grant, for display
+    ///     only. Zero and unpaired entries are skipped.
+    /// </summary>
+    private static List<ItemData> MissionItemGrants(SubMissionInfo? info)
+    {
+        var items = new List<ItemData>();
+        foreach (var action in info?.FinishActionList ?? [])
+        {
+            if (action.FinishActionType is not (FinishActionTypeEnum.addMissionItem
+                or FinishActionTypeEnum.addRecoverMissionItem)) continue;
+            var para = action.FinishActionPara;
+            for (var i = 0; i + 1 < para.Count; i += 2)
+                if (para[i] > 0 && para[i + 1] > 0)
+                    items.Add(new ItemData { ItemId = para[i], Count = para[i + 1] });
+        }
+
+        return items;
     }
 
     public async ValueTask HandleFinishType(MissionFinishTypeEnum finishType, object? arg = null, bool pushQuest = true)
     {
         FinishTypeHandlers.TryGetValue(finishType, out var handler);
         foreach (var mission in GetRunningSubMissionList())
-            if (mission.FinishType == finishType)
+            if (mission.FinishType == finishType ||
+                (finishType is MissionFinishTypeEnum.GroupPropertyValue or MissionFinishTypeEnum.FiveDimFinish &&
+                 MissionHandlerGroupPropertyValue.MatchesMission(mission)))
                 if (handler != null)
                     await handler.HandleMissionFinishType(Player, mission, arg);
 
@@ -771,23 +1022,133 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
         return handled;
     }
 
+    /// <summary>
+    ///     Finishes the running subs whose own graph waits on a custom string that a mission graph just fired
+    ///     (a WaitCustomString paired with the sub's FinishPerformanceMission in one task list).
+    /// </summary>
+    /// <remarks>
+    ///     Official 4.7: the whisper beat of main 2020103 fires "202010306_Finish" ... "202010309_Finish" from
+    ///     sub 202010360's graph and the server closes the leftover transcribe-ladder sub (202010308, a Talk
+    ///     sub) with no client report. Without this the ladder sub stayed Doing forever and kept a dead
+    ///     "N/500" objective in the tracker. Finishing one step can accept the next one waiting on the same
+    ///     string, so the lookup repeats until nothing new matches.
+    ///     <paramref name="firingSubMissionId" /> is never resolved: a sub whose graph fires and waits on its
+    ///     own string (the Vidyadhara seal position talks 102150104-106) completes on the player's action,
+    ///     and resolving it at accept removed the three seal markers from the minimap.
+    /// </remarks>
+    public async ValueTask FinishCustomStringWaiters(string value, int firingSubMissionId)
+    {
+        if (!Enabled || value.Length == 0) return;
+
+        var tried = new HashSet<int>();
+        while (true)
+        {
+            var waiters = GetRunningSubMissionIdList()
+                .Where(id => id != firingSubMissionId && !tried.Contains(id))
+                .Where(id => GameData.SubMissionInfoData.GetValueOrDefault(id)?.SubMissionTaskInfo
+                    ?.FinishesOnCustomString(value, $"Mission_{id}") == true)
+                .ToList();
+            if (waiters.Count == 0) return;
+
+            foreach (var id in waiters)
+            {
+                tried.Add(id);
+                await FinishSubMission(id);
+            }
+        }
+    }
+
     public async ValueTask HandleCustomValue(List<MissionCustomValue> values, int missionId)
     {
         if (!Enabled) return;
 
         GameData.SubMissionInfoData.TryGetValue(missionId, out var subMission);
         if (subMission == null) return;
-        var mainMissionId = subMission.MainMissionId;
-        GameData.MainMissionData.TryGetValue(mainMissionId, out var mainMission);
+        GameData.MainMissionData.TryGetValue(subMission.MainMissionId, out var mainMission);
         if (mainMission == null) return;
 
+        await ApplyCustomValues(mainMission, values, true);
+    }
+
+    /// <summary>
+    ///     UpdateMainMissionCustomValueCsReq: the client's act-level SetMissionCustomValue reports a choice
+    ///     against the main directly (official 4.4 {main_mission_id, value, BGDFHBAANLB "LoadGroup_1"}). Acts that
+    ///     branch on ByCompareMissionCustomValue read the stored value back, so a dropped report leaves the
+    ///     next choice talk open with nobody speaking.
+    /// </summary>
+    public async ValueTask<Retcode> UpdateMainMissionCustomValue(int mainMissionId, uint value, string name)
+    {
+        if (!Enabled) return Retcode.RetSucc;
+        if (!GameData.MainMissionData.TryGetValue(mainMissionId, out var mainMission))
+            return Retcode.RetMissionNotExist;
+        if (GetMainMissionStatus(mainMissionId) != MissionPhaseEnum.Accept) return Retcode.RetMissionNotDoing;
+        if (name.Length == 0) return Retcode.RetMissionCustomValueNotValid;
+
+        // The request carries no slot index. Resolve it from the main's declared values when the cache knows
+        // their names; otherwise the record is name-keyed only and the index-addressed gates are skipped.
+        var slot = mainMission.MissionInfo?.MissionCustomValueList.Find(x => x.Name == name);
+
+        // The name is client input and not every reported name is declared, so bound the distinct records
+        // one main can collect instead of rejecting undeclared names.
+        var stored = Data.MainMissionCustomValues.GetValueOrDefault(mainMissionId) ?? [];
+        if (stored.All(x => x.Key != name) && stored.Count >= MaxCustomValuesPerMain)
+            return Retcode.RetMissionCustomValueNotValid;
+
+        var record = new MissionCustomValue { CustomValue = value, BGDFHBAANLB = name };
+        if (slot != null) record.Index = (uint)slot.Index;
+        await ApplyCustomValues(mainMission, [record], slot != null);
+        MarkDirty();
+        return Retcode.RetSucc;
+    }
+
+    private const int MaxCustomValuesPerMain = 16;
+
+    /// <summary>The main's stored custom values, as GetMainMissionCustomValueScRsp and the update reply carry them.</summary>
+    public IReadOnlyList<MissionCustomValueRecord> GetMainMissionCustomValues(int mainMissionId)
+    {
+        return Data.MainMissionCustomValues.GetValueOrDefault(mainMissionId) ?? [];
+    }
+
+    /// <summary>
+    ///     Stores reported custom values and accepts the main's CustomValue-gated subs they satisfy.
+    ///     <paramref name="indexed" /> is false when the values carry no trustworthy slot index, so only the
+    ///     name-addressed TakeParamStrList gates may accept.
+    /// </summary>
+    private async ValueTask ApplyCustomValues(MainMissionExcel mainMission, List<MissionCustomValue> values,
+        bool indexed)
+    {
+        var mainMissionId = mainMission.MainMissionID;
         var sync = new MissionSync();
+        await AcceptCustomValueGatedSubs(mainMission, values, indexed, sync);
+
+        if (values.Count > 0)
+        {
+            UpsertCustomValues(mainMissionId, values);
+            MissionSyncBuilder.AttachCustomValues(sync, mainMissionId, Data.MainMissionCustomValues[mainMissionId]);
+        }
+
+        RefreshSubMissionSync(sync);
+        if (sync.MissionList.Count > 0 || sync.NLPKLNDCMOC.Count > 0)
+            await Player.SendPacket(new PacketPlayerSyncScNotify(sync));
+        // The subs above were accepted silently; evaluate Story Line transitions now that they are published.
+        if (sync.MissionList.Count > 0 && Player.StoryLineManager != null)
+            await Player.StoryLineManager.EvaluateTransitions();
+    }
+
+    /// <summary>
+    ///     Accepts the main's CustomValue-gated subs that <paramref name="values" /> satisfy and merges
+    ///     their accept records into <paramref name="sync" />. Shared by client reports and by the
+    ///     SetCustomValue/AddCustomValue finish actions, which open the same gates.
+    /// </summary>
+    private async ValueTask AcceptCustomValueGatedSubs(MainMissionExcel mainMission,
+        List<MissionCustomValue> values, bool indexed, MissionSync sync)
+    {
         foreach (var mission in mainMission.MissionInfo?.SubMissionList ?? [])
             if (mission.TakeType == SubMissionTakeTypeEnum.CustomValue &&
                 GetSubMissionStatus(mission.ID) == MissionPhaseEnum.None)
             {
                 var accept = CustomValueStrGateSatisfied(mission, values);
-                if (!accept)
+                if (!accept && indexed)
                 {
                     List<List<int>> list = [mission.TakeParamIntList ?? []];
                     if (mission.TakeParamIntList?.Count > 5)
@@ -835,16 +1196,6 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
                 if (!accept) continue;
                 MissionSyncBuilder.Merge(sync, await AcceptSubMission(mission.ID, false));
             }
-
-        if (values.Count > 0)
-        {
-            UpsertCustomValues(mainMissionId, values);
-            MissionSyncBuilder.AttachCustomValues(sync, mainMissionId, Data.MainMissionCustomValues[mainMissionId]);
-        }
-
-        RefreshSubMissionSync(sync);
-        if (sync.MissionList.Count > 0 || sync.NLPKLNDCMOC.Count > 0)
-            await Player.SendPacket(new PacketPlayerSyncScNotify(sync));
     }
 
     /// <summary>
@@ -876,11 +1227,25 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             Data.MainMissionCustomValues[mainMissionId] = existing;
         }
 
+        GameData.MainMissionData.TryGetValue(mainMissionId, out var mainExcel);
+        var declaredSlots = mainExcel?.MissionInfo?.MissionCustomValueList;
+
         foreach (var incoming in values)
         {
             var name = incoming.BGDFHBAANLB ?? "";
+            // A slot the main declares has both an index and a name, and the client addresses it either
+            // way (FinishTalkMission by index, UpdateMainMissionCustomValue by name). An index-only report
+            // of a declared slot is stored under the declared name so the slot keeps a single record.
+            if (name.Length == 0)
+                name = declaredSlots?.Find(x => x.Index == (int)incoming.Index && !string.IsNullOrEmpty(x.Name))
+                    ?.Name ?? "";
+            // Outside declared slots Key and Index are two disjoint identity namespaces: undeclared named
+            // records (including those set by finish actions) all carry Index 0 and must never be matched
+            // by an index-only client value with the same Index.
             var index = existing.FindIndex(record =>
-                (name.Length > 0 && record.Key == name) || (name.Length == 0 && record.Index == incoming.Index));
+                name.Length > 0
+                    ? string.Equals(record.Key, name, StringComparison.Ordinal)
+                    : string.IsNullOrEmpty(record.Key) && record.Index == incoming.Index);
             var record = new MissionCustomValueRecord
             {
                 Index = incoming.Index,
@@ -890,6 +1255,79 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             if (index >= 0) existing[index] = record;
             else existing.Add(record);
         }
+
+        MarkDirty();
+    }
+
+    /// <summary>
+    ///     Sets or increments a named custom value of the main mission that owns the finishing sub-mission.
+    ///     Uses the same per-key upsert and sync path as client-reported custom values, and opens the
+    ///     CustomValue-gated subs of a running main the same way a client report of that value does.
+    /// </summary>
+    public async ValueTask SetMainMissionCustomValue(int mainMissionId, string key, uint value, bool add)
+    {
+        if (!Enabled || mainMissionId <= 0 || string.IsNullOrEmpty(key)) return;
+
+        // The client update path resolves the slot index from the declared name. Finish actions write the
+        // same named records, so use the declared index as well; otherwise an authored value would reach the
+        // client with index 0 while the main declares a real slot (for example LoadGroup_1 -> 1).
+        GameData.MainMissionData.TryGetValue(mainMissionId, out var mainExcel);
+        var declaredSlots = mainExcel?.MissionInfo?.MissionCustomValueList;
+        var slot = declaredSlots?.Find(x => x.Name == key);
+        var declaredIndex = slot != null && slot.Index >= 0 ? (uint)slot.Index : 0u;
+
+        var records = Data.MainMissionCustomValues.GetOrAdd(mainMissionId, _ => new List<MissionCustomValueRecord>());
+        var index = records.FindIndex(record => string.Equals(record.Key, key, StringComparison.Ordinal));
+        // MaxCustomValuesPerMain bounds undeclared client input. Authored keys must still fit the slots the
+        // main declares: some mains declare more than the generic limit and dropping those writes would
+        // silently break their finish actions.
+        var limit = Math.Max(MaxCustomValuesPerMain, declaredSlots?.Count ?? 0);
+        if (index < 0 && records.Count >= limit) return;
+
+        MissionCustomValueRecord written;
+        if (index >= 0)
+        {
+            var record = records[index];
+            // Widen before adding: uint + uint is unchecked and would wrap to 0, which can re-open
+            // custom-value gates that test for small values. Saturate instead of wrapping.
+            var summed = (ulong)record.CustomValue + value;
+            written = new MissionCustomValueRecord
+            {
+                Index = slot != null ? declaredIndex : record.Index,
+                Key = key,
+                CustomValue = add ? (summed > uint.MaxValue ? uint.MaxValue : (uint)summed) : value
+            };
+            records[index] = written;
+        }
+        else
+        {
+            written = new MissionCustomValueRecord { Index = declaredIndex, Key = key, CustomValue = value };
+            records.Add(written);
+        }
+
+        MarkDirty();
+
+        var sync = new MissionSync();
+        // A sub whose take condition waits for this value has no other trigger: the client does not report
+        // a value the server authored. Gates see the stored result, so an add is tested after the sum. The
+        // record is already written above, outside the client-report cap, and only gates are evaluated here.
+        if (mainExcel != null && GetMainMissionStatus(mainMissionId) == MissionPhaseEnum.Accept)
+        {
+            var reported = new MissionCustomValue
+            {
+                Index = written.Index,
+                CustomValue = written.CustomValue,
+                BGDFHBAANLB = key
+            };
+            await AcceptCustomValueGatedSubs(mainExcel, [reported], slot != null, sync);
+        }
+
+        MissionSyncBuilder.AttachCustomValues(sync, mainMissionId, records);
+        RefreshSubMissionSync(sync);
+        await Player.SendPacket(new PacketPlayerSyncScNotify(sync));
+        // Gated subs were accepted silently above; see ApplyCustomValues.
+        if (sync.MissionList.Count > 0 && Player.StoryLineManager != null)
+            await Player.StoryLineManager.EvaluateTransitions();
     }
 
     public async ValueTask AddMissionProgress(int missionId, int progress)
@@ -997,6 +1435,26 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
 
         Data.SubMissionProgressDict.TryGetValue(missionId, out var progress);
         return progress;
+    }
+
+    /// <summary>
+    ///     Server-authoritative tracked-mission assignment: persist the new value and answer on the same
+    ///     opcode a client track request uses, so a forced start/re-accept does not leave the navigator
+    ///     on a stale mission until the client re-pulls mission data.
+    /// </summary>
+    /// <remarks>
+    ///     Pushes even when the stored value already matches: a repeated start must re-assert the tracker
+    ///     for a client that never applied an earlier push. Internal repair paths pass sendPacket: false
+    ///     so they do not emit an unsolicited response during login.
+    /// </remarks>
+    public async ValueTask SetTrackingMainMissionId(int missionId, bool sendPacket = true)
+    {
+        var data = Data;
+        var prev = data.TrackingMainMissionId;
+        data.TrackingMainMissionId = missionId;
+        MarkDirty();
+        if (sendPacket)
+            await Player.SendPacket(new PacketUpdateTrackMainMissionIdScRsp(prev, missionId));
     }
 
     /// <summary>
@@ -1261,6 +1719,77 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
         }
 
         await ApplyRunningMissionPropStates();
+        await EnsureRunningFiveDimEntryPropsOpen();
+    }
+
+    /// <summary>
+    ///     Opens the entry pipes of the FiveDim (LittleGame) groups that a running sub-mission of the current floor
+    ///     points at. The level graphs that open them are missing from the client export. Observed on a 4.7.0 client
+    ///     for 20571001 G134 / G135 (105470106, 105470206) and 20572001 G9 (105470618); only FiveDimFinish
+    ///     sub-missions and FloorSavedValue sub-missions backed by an LG_ group property select a group, so an
+    ///     ordinary GroupPropertyValue objective does not open props.
+    /// </summary>
+    public async ValueTask EnsureRunningFiveDimEntryPropsOpen()
+    {
+        if (!Enabled) return;
+        var scene = Player.SceneInstance;
+        if (scene == null) return;
+
+        HashSet<int> targetGroupIds = [];
+        foreach (var info in GetRunningSubMissionList())
+        {
+            if (info.LevelFloorID != 0 && info.LevelFloorID != scene.FloorId) continue;
+
+            if (MissionHandlerGroupPropertyValue.IsFiveDimMission(info) && info.ParamInt1 > 0)
+            {
+                targetGroupIds.Add(info.ParamInt1);
+            }
+            else if (info.FinishType == MissionFinishTypeEnum.FloorSavedValue &&
+                     !string.IsNullOrEmpty(info.ParamStr1) && scene.FloorInfo != null)
+            {
+                var targetNorm = Scene.SceneInstance.NormalizeFloorSavedValueKey(info.ParamStr1);
+                foreach (var group in scene.FloorInfo.Groups.Values)
+                {
+                    if (group.GroupPropertyMap.Values.Any(p =>
+                            Scene.SceneInstance.TryExtractNormalizedLittleGameKey(p.Name) == targetNorm))
+                        targetGroupIds.Add(group.Id);
+                }
+            }
+        }
+
+        foreach (var groupId in targetGroupIds)
+        {
+            foreach (var prop in scene.GetEntitiesInGroup<EntityProp>(groupId))
+            {
+                var isEntryPipe = prop.PropInfo.PropID is 105005 or 105006 ||
+                                  (prop.PropInfo.PropID == 105032 && prop.InstId == 300001 &&
+                                   prop.State == PropStateEnum.Locked);
+                if (!isEntryPipe) continue;
+                if (prop.State is PropStateEnum.Closed or PropStateEnum.Locked)
+                    await prop.SetState(PropStateEnum.Open);
+            }
+        }
+    }
+
+    public async ValueTask ApplyRunningRaidSceneTransfers()
+    {
+        if (!Enabled || Player.TaskManager?.LevelTask == null) return;
+
+        foreach (var id in GetRunningSubMissionIdList())
+        {
+            if (!GameData.SubMissionInfoData.TryGetValue(id, out var subMission)) continue;
+            var info = subMission.SubMissionInfo;
+            if (info is not { FinishType: MissionFinishTypeEnum.EnterFloor, ParamInt2: > 0 }) continue;
+            if (Player.Data.FloorId == info.ParamInt2) continue;
+
+            var transferTask = subMission.SubMissionTaskInfo?.OnStartSequece
+                .SelectMany(x => x.TaskList)
+                .FirstOrDefault(x => x.Type == "RPG.GameCore.RaidSceneTransfer");
+            if (transferTask == null) continue;
+
+            await Player.TaskManager.LevelTask.RaidSceneTransfer(transferTask, subMission);
+            break;
+        }
     }
 
     /// <summary>
@@ -1366,10 +1895,16 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
             else
                 missionInfo.UnfinishedMainMissionIdList.Add((uint)mainId);
 
-        // Activity-bound main missions: for each ContentPackage whose entrance lives on the
-        // floor the player is loading, surface its main missions as "unfinished" so the client
-        // treats the activity entry (map icons, in-scene activity NPCs) as live. We keep the
-        // regular Mission system untouched - this only affects scene-mission serialization.
+        foreach (var mainId in mainIds.Union(Data.RunningMainMissionIds))
+            if (Data.MainMissionCustomValues.TryGetValue(mainId, out var records) && records.Count > 0)
+                missionInfo.JLMGBADJBKN.Add(new MainMissionCustomValue
+                {
+                    MainMissionId = (uint)mainId,
+                    CustomValueList = MissionSyncBuilder.BuildCustomValueList(records)
+                });
+
+        // Report activities on this floor as unfinished so map icons and entrance NPCs stay active.
+        // This changes the scene snapshot, not mission state.
         if (floorId != 0)
             foreach (var pkg in GameData.ContentPackageConfigData.Values)
             {
@@ -1381,11 +1916,33 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
                     var mid = (uint)missionId;
                     if (missionInfo.FinishedMainMissionIdList.Contains(mid)) continue;
                     if (missionInfo.UnfinishedMainMissionIdList.Contains(mid)) continue;
+
+                    // Scene snapshots overwrite MainMissionData.IsFinish. Keep finishes already sent in
+                    // GetMissionStatusScRsp so the activity button enters the activity instead of replaying a finished guide.
+                    // Hold open only missions the client has not asked about.
+                    if (_mainMissionsReportedFinished.Contains(missionId) &&
+                        GetMainMissionStatus(missionId) == MissionPhaseEnum.Finish)
+                    {
+                        missionInfo.FinishedMainMissionIdList.Add(mid);
+                        continue;
+                    }
+
                     missionInfo.UnfinishedMainMissionIdList.Add(mid);
                 }
             }
 
+        AddStandingEntranceMissions(missionInfo, floorId, subIds);
+
         return missionInfo;
+    }
+
+    // Main missions this session's GetMissionStatusScRsp reported as finished. Not persisted: the client
+    // asks again after every login.
+    private readonly HashSet<int> _mainMissionsReportedFinished = [];
+
+    public void NoteMainMissionsReportedFinished(IEnumerable<uint> mainMissionIds)
+    {
+        foreach (var id in mainMissionIds) _mainMissionsReportedFinished.Add((int)id);
     }
 
     #endregion
@@ -1403,8 +1960,11 @@ public class MissionRepairReport
     /// <summary>Accepted mains that are still empty: their graph is missing or their gate is unreachable.</summary>
     public List<int> Stalled { get; } = [];
 
-    /// <summary>New tracked main mission, or 0 when tracking was left alone.</summary>
+    /// <summary>New tracked main mission, or 0 when tracking was cleared or left alone.</summary>
     public int RetrackedTo { get; set; }
 
-    public bool Changed => Resumed.Count > 0 || Closed.Count > 0 || RetrackedTo > 0;
+    /// <summary>Set when the tracked id was changed to zero, which also requires persistence.</summary>
+    public bool TrackingCleared { get; set; }
+
+    public bool Changed => Resumed.Count > 0 || Closed.Count > 0 || RetrackedTo > 0 || TrackingCleared;
 }

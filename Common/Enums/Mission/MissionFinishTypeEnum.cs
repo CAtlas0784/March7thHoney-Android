@@ -797,6 +797,23 @@ public enum MissionFinishTypeEnum
     GridFightSettleWinWithTraitLayerAndRoleRarityNum = 370063,
     FinalityBattleLevelFinish = 370070,
     FinalityBattleHardLevelPerfectFinishCnt = 370071,
+    BangbooLevelFinish = 480500,
+    BangbooReadPost = 480501,
+    BangbooDeployCount = 480502,
+    BangbooMaxDeployCountInLevel = 480503,
+    BangbooFinishNpcGroupPerformance = 480504,
+    BangbooTacticsKillCount = 480505,
+    BangbooMaxEnergyAtWin = 480506,
+    BangbooMaxSimultaneousIdCount = 480507,
     ExpeditionBattlePassStageCnt = 430011,
+    DiceyDungeonNodeFinish = 480600,
+    // Not confirmed against a client dump: 480700 follows the 4805xx (Bangboo) / 4806xx (DiceyDungeon) blocks of
+    // the client's MissionFinishType. The server never sends this number; resources are matched by name and only
+    // Resource.bin stores it, so a correction requires regenerating the cache.
+    FiveDimFinish = 480700,
+    DiceyDungeonLevelFinish = 480601,
+    RealityShowBuffNum = 470011,
+    RealityShowResult = 470012,
+    RealityShowAllResult = 470013,
     LeaveRegion = 5
 }

@@ -19,6 +19,17 @@ namespace March7thHoney.GameServer.Game.Battle;
 
 public class BattleManager(PlayerInstance player) : BasePlayerManager(player)
 {
+    /// <summary>Lets every game mode that can own a battle adjust it before it is sent to the client.</summary>
+    private void NotifyBattleStart(BattleInstance battleInstance)
+    {
+        Player.ChallengeManager!.ChallengeInstance?.OnBattleStart(battleInstance);
+        Player.RogueManager?.OnBattleStart(battleInstance);
+        Player.RogueTournManager?.OnBattleStart(battleInstance);
+        Player.RogueMagicManager?.OnBattleStart(battleInstance);
+        Player.ChessRogueManager?.OnBattleStart(battleInstance);
+        Player.QuestManager!.OnBattleStart(battleInstance);
+    }
+
     public StageConfigExcel? NextBattleStageConfig { get; set; }
     public List<int> NextBattleMonsterIds { get; set; } = [];
 
@@ -67,13 +78,14 @@ public class BattleManager(PlayerInstance player) : BasePlayerManager(player)
             }
             else if (prop.Excel.IsHpRecover)
             {
-                Player.LineupManager!.GetCurLineup()!.Heal(2000, false);
+                Player.LineupManager!.GetCurLineup()!.Heal(GameConstants.PROP_HP_RECOVER, false);
                 await Player.SendPacket(new PacketSyncLineupNotify(Player.LineupManager!.GetCurLineup()!));
             }
             else if (prop.PropInfo.Name == "SpeedDestruct")
             {
                 var avatar = Player.SceneInstance!.AvatarInfo.Values.ToList().RandomElement();
-                await avatar.AddBuff(new SceneBuff(2041101, 1, -1, 15));
+                await avatar.AddBuff(new SceneBuff(SceneCompatRules.SpeedDestructBuffId, 1, -1,
+                    SceneCompatRules.SpeedDestructBuffDurationSec));
             }
             else
             {
@@ -138,12 +150,7 @@ public class BattleManager(PlayerInstance player) : BasePlayerManager(player)
             var gmSpawnLevel = ApplyGmSpawnLoadout(battleInstance, targetList.Where(x => x.IsAlive));
 
             // call battle start
-            Player.ChallengeManager!.ChallengeInstance?.OnBattleStart(battleInstance);
-            Player.RogueManager?.OnBattleStart(battleInstance);
-            Player.RogueTournManager?.OnBattleStart(battleInstance);
-            Player.RogueMagicManager?.OnBattleStart(battleInstance);
-            Player.ChessRogueManager?.OnBattleStart(battleInstance);
-            Player.QuestManager!.OnBattleStart(battleInstance);
+            NotifyBattleStart(battleInstance);
 
             // A mode's own level override (challenge/rogue) always wins over the /spawn lvN request.
             if (gmSpawnLevel > 0 && battleInstance.CustomLevel == 0) battleInstance.CustomLevel = gmSpawnLevel;
@@ -189,15 +196,11 @@ public class BattleManager(PlayerInstance player) : BasePlayerManager(player)
         // Fixed-level trials resolve the stage at world level 0. World-level-scaled story
         // trials (IsUseWorldLevel) keep the player's own world level.
         var resolveLevel = Player.LineupManager!.StageResolveWorldLevel();
-        GameData.StageConfigData.TryGetValue(eventId, out var stageConfig);
+        var stageConfig = ResolveStageForEvent(eventId, resolveLevel);
         if (stageConfig == null)
         {
-            GameData.StageConfigData.TryGetValue(eventId * 10 + resolveLevel, out stageConfig);
-            if (stageConfig == null)
-            {
-                await Player.SendPacket(new PacketSceneEnterStageScRsp());
-                return;
-            }
+            await Player.SendPacket(new PacketSceneEnterStageScRsp());
+            return;
         }
 
         if (NextBattleStageConfig != null)
@@ -219,18 +222,49 @@ public class BattleManager(PlayerInstance player) : BasePlayerManager(player)
         battleInstance.AvatarInfo = avatarList;
 
         // call battle start
-        Player.ChallengeManager!.ChallengeInstance?.OnBattleStart(battleInstance);
-        Player.RogueManager?.OnBattleStart(battleInstance);
-        Player.RogueTournManager?.OnBattleStart(battleInstance);
-        Player.RogueMagicManager?.OnBattleStart(battleInstance);
-        Player.ChessRogueManager?.OnBattleStart(battleInstance);
-        Player.QuestManager!.OnBattleStart(battleInstance);
+        NotifyBattleStart(battleInstance);
 
         Player.BattleInstance = battleInstance;
 
 
         await Player.SendPacket(new PacketSceneEnterStageScRsp(battleInstance));
         Player.SceneInstance?.OnEnterStage();
+    }
+
+    /// <summary>
+    ///     Stage for an event id passed to StartStage. The two direct StageConfig keys keep their priority:
+    ///     PlaneEvent rows are keyed by EventID * 10 + WorldLevel, so an event id can equal the key of an
+    ///     unrelated plane event, and looking that table up first would start the other event's stage.
+    /// </summary>
+    public static bool TryResolveStartStage(int eventId, int resolveLevel, out StageConfigExcel? stage)
+    {
+        if (GameData.StageConfigData.TryGetValue(eventId, out stage)) return true;
+        if (GameData.StageConfigData.TryGetValue(eventId * 10 + resolveLevel, out stage)) return true;
+        return TryResolveStageFromEvent(eventId, resolveLevel, out stage);
+    }
+
+    private StageConfigExcel? ResolveStageForEvent(int eventId, int resolveLevel)
+    {
+        if (TryResolveStartStage(eventId, resolveLevel, out var stageConfig) && stageConfig != null)
+            return stageConfig;
+
+        var floorInfo = Player.SceneInstance?.FloorInfo;
+        var floorId = Player.SceneInstance?.FloorId ?? 0;
+        if (floorInfo == null || Player.MissionManager == null) return null;
+
+        foreach (var sub in Player.MissionManager.GetRunningSubMissionList())
+        {
+            if (sub.FinishType != MissionFinishTypeEnum.StageWin || sub.ParamInt1 <= 0) continue;
+            if (sub.LevelFloorID != 0 && sub.LevelFloorID != floorId) continue;
+            if (sub.GroupIDList == null || !sub.GroupIDList.Any(gid =>
+                    floorInfo.Groups.TryGetValue(gid, out var g) && g.RelatedBattleId.Contains(eventId)))
+                continue;
+
+            if (TryResolveStartStage(sub.ParamInt1, resolveLevel, out stageConfig) && stageConfig != null)
+                return stageConfig;
+        }
+
+        return null;
     }
 
     public async ValueTask<BattleInstance?> StartCocoonStage(int cocoonId, int wave, int worldLevel)
@@ -365,7 +399,7 @@ public class BattleManager(PlayerInstance player) : BasePlayerManager(player)
         var isActiveFarmBattle = false;
         var minimumHp = 0;
         var dropItems = new List<ItemData>();
-        if (battle.GridFightContext != null || battle.FinalityContext != null)
+        if (battle.GridFightContext != null || battle.HasActivityLineup)
             updateStatus = false;
         else switch (req.EndStatus)
         {
@@ -396,11 +430,11 @@ public class BattleManager(PlayerInstance player) : BasePlayerManager(player)
                 if (battle.CocoonId > 0 &&
                     GameData.CocoonConfigData.TryGetValue(battle.CocoonId * 100 + battle.WorldLevel,
                         out var calyx) && calyx.CocoonType == CocoonTypeEnum.TYPE_NORMAL)
-                    await Player.InventoryManager!.AddItem(22, CalyxClearExp);
+                    await Player.InventoryManager!.AddItem((int)VirtualItemEnum.PlayerExp, CalyxClearExp);
                 break;
             case BattleEndStatus.BattleEndLose:
                 // Set avatar hp to 20% if the player's party is downed
-                minimumHp = 2000;
+                minimumHp = GameConstants.REVIVE_HP;
                 teleportToAnchor = true;
                 break;
             default:
@@ -410,7 +444,7 @@ public class BattleManager(PlayerInstance player) : BasePlayerManager(player)
                 break;
         }
 
-        if (battle.CalyxOverride?.HasLineupOverride == true || battle.FinalityContext != null)
+        if (battle.CalyxOverride?.HasLineupOverride == true || battle.HasActivityLineup)
             updateStatus = false;
 
         if (updateStatus)
@@ -421,7 +455,7 @@ public class BattleManager(PlayerInstance player) : BasePlayerManager(player)
             {
                 BaseAvatarInfo? avatarInstance = Player.AvatarManager!.GetFormalAvatar((int)avatar.Id);
                 var prop = avatar.AvatarStatus;
-                var curHp = (int)Math.Max(Math.Round(prop.LeftHp / prop.MaxHp * 10000), minimumHp);
+                var curHp = (int)Math.Max(Math.Round(prop.LeftHp / prop.MaxHp * GameConstants.FULL_HP), minimumHp);
                 // The client reports energy units (e.g. 45 of 120); stored SP is a 0..10000 ratio.
                 var curSp = prop.MaxSp > 0
                     ? (int)Math.Round(prop.LeftSp / prop.MaxSp * 10000)

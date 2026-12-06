@@ -33,7 +33,7 @@ public sealed class HandlerGetRogueInfoCsReq : PlayerHandler
 {
     protected override async Task OnHandle(Connection connection, PlayerInstance player)
     {
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.GetRogueInfoScRsp,
+        await connection.SendPacket(BasePacket.Create(CmdIds.GetRogueInfoScRsp,
             new GetRogueInfoScRsp { RogueGameInfo = player.RogueManager!.BuildRogueGameInfo() }));
         await player.RogueManager!.ResumeTutorialVictoryNotification();
     }
@@ -56,7 +56,7 @@ public sealed class HandlerStartRogueCsReq : Handler<StartRogueCsReq>
         var inst = manager.RogueInstance;
         if (ret != Retcode.RetSucc || inst == null)
         {
-            await connection.SendPacket(new PacketRogueScRsp(CmdIds.StartRogueScRsp,
+            await connection.SendPacket(BasePacket.Create(CmdIds.StartRogueScRsp,
                 new StartRogueScRsp { Retcode = (uint)(ret == Retcode.RetSucc ? Retcode.RetFail : ret) }));
             return;
         }
@@ -70,13 +70,45 @@ public sealed class HandlerStartRogueCsReq : Handler<StartRogueCsReq>
         await connection.SendPacket(new PacketSyncServerSceneChangeNotify());
         await connection.SendPacket(new PacketSyncRogueMapRoomScNotify(inst));
         await connection.SendPacket(new PacketSyncLineupNotify(player.LineupManager!.GetCurLineup()!));
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.StartRogueScRsp, new StartRogueScRsp
+        // The Trailblaze Blessing offer rides its own notify before the response (official 4.7), which carries it too.
+        if (inst.BonusOffer.Count > 0)
+            await connection.SendPacket(
+                new PacketSyncRogueCommonPendingActionScNotify(RogueManager.BuildPendingAction(inst)));
+        await connection.SendPacket(BasePacket.Create(CmdIds.StartRogueScRsp, new StartRogueScRsp
         {
             RogueGameInfo = manager.BuildRogueGameInfo(),
             Lineup = RogueResponseParts.BuildLineup(player),
             Scene = RogueResponseParts.BuildScene(player)
         }));
         await connection.SendPacket(new PacketCommonRogueUpdateScNotify(inst.AreaId));
+    }
+}
+
+[Opcode(CmdIds.EnterRogueCsReq)]
+public sealed class HandlerEnterRogueCsReq : PlayerHandler
+{
+    protected override async Task OnHandle(Connection connection, PlayerInstance player)
+    {
+        var manager = player.RogueManager!;
+        var ret = await manager.ResumeRun();
+        if (ret != Retcode.RetSucc || manager.RogueInstance is not { } inst)
+        {
+            await connection.SendPacket(BasePacket.Create(CmdIds.EnterRogueScRsp,
+                new EnterRogueScRsp { Retcode = (uint)(ret == Retcode.RetSucc ? Retcode.RetFail : ret) }));
+            return;
+        }
+
+        // Official 4.5 resume order, all before the response: lineup, run status, scene change, area update.
+        await connection.SendPacket(new PacketSyncLineupNotify(player.LineupManager!.GetCurLineup()!));
+        await connection.SendPacket(new PacketSyncRogueStatusScNotify(inst.Status));
+        await connection.SendPacket(new PacketSyncServerSceneChangeNotify());
+        await connection.SendPacket(new PacketCommonRogueUpdateScNotify(inst.AreaId));
+        await connection.SendPacket(BasePacket.Create(CmdIds.EnterRogueScRsp, new EnterRogueScRsp
+        {
+            RogueGameInfo = manager.BuildRogueGameInfo(),
+            Lineup = RogueResponseParts.BuildLineup(player),
+            Scene = RogueResponseParts.BuildScene(player)
+        }));
     }
 }
 
@@ -90,14 +122,16 @@ public sealed class HandlerEnterRogueMapRoomCsReq : Handler<EnterRogueMapRoomCsR
         var (ret, room) = await manager.EnterRoom((int)siteId);
         if (ret != Retcode.RetSucc || room == null || manager.RogueInstance == null)
         {
-            await connection.SendPacket(new PacketRogueScRsp(CmdIds.EnterRogueMapRoomScRsp,
+            await connection.SendPacket(BasePacket.Create(CmdIds.EnterRogueMapRoomScRsp,
                 new EnterRogueMapRoomScRsp { Retcode = (uint)ret }));
             return;
         }
 
         await connection.SendPacket(new PacketSyncRogueMapRoomScNotify(manager.RogueInstance));
         await connection.SendPacket(new PacketSyncLineupNotify(player.LineupManager!.GetCurLineup()!));
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.EnterRogueMapRoomScRsp, new EnterRogueMapRoomScRsp
+        // An Occurrence's talk is announced one packet before the room's response (official 4.7).
+        await manager.AnnounceRoomDialogue();
+        await connection.SendPacket(BasePacket.Create(CmdIds.EnterRogueMapRoomScRsp, new EnterRogueMapRoomScRsp
         {
             ANHDBMOPGDC = (uint)room.SiteId,
             Lineup = RogueResponseParts.BuildLineup(player),
@@ -114,13 +148,13 @@ public sealed class HandlerQuitRogueCsReq : PlayerHandler
         var manager = player.RogueManager!;
         if (manager.RogueInstance == null)
         {
-            await connection.SendPacket(new PacketRogueScRsp(CmdIds.QuitRogueScRsp, new QuitRogueScRsp()));
+            await connection.SendPacket(BasePacket.Create(CmdIds.QuitRogueScRsp, new QuitRogueScRsp()));
             return;
         }
 
         manager.QuitRogue();
         await connection.SendPacket(new PacketSyncRogueStatusScNotify(manager.RogueInstance.Status));
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.QuitRogueScRsp,
+        await connection.SendPacket(BasePacket.Create(CmdIds.QuitRogueScRsp,
             new QuitRogueScRsp { RogueGameInfo = manager.BuildRogueGameInfo() }));
     }
 }
@@ -141,7 +175,7 @@ public sealed class HandlerLeaveRogueCsReq : PlayerHandler
                 return;
             }
 
-            await connection.SendPacket(new PacketRogueScRsp(CmdIds.LeaveRogueScRsp,
+            await connection.SendPacket(BasePacket.Create(CmdIds.LeaveRogueScRsp,
                 new LeaveRogueScRsp { Retcode = (uint)Retcode.RetRogueStatusNotMatch }));
             return;
         }
@@ -150,7 +184,7 @@ public sealed class HandlerLeaveRogueCsReq : PlayerHandler
 
         if (!await manager.LeaveRun())
         {
-            await connection.SendPacket(new PacketRogueScRsp(CmdIds.LeaveRogueScRsp,
+            await connection.SendPacket(BasePacket.Create(CmdIds.LeaveRogueScRsp,
                 new LeaveRogueScRsp { Retcode = (uint)Retcode.RetFail }));
             return;
         }
@@ -162,7 +196,7 @@ public sealed class HandlerLeaveRogueCsReq : PlayerHandler
     {
         // Without the scene-change signal the client can stay in the rogue-scene state after leaving.
         await connection.SendPacket(new PacketSyncServerSceneChangeNotify());
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.LeaveRogueScRsp, new LeaveRogueScRsp
+        await connection.SendPacket(BasePacket.Create(CmdIds.LeaveRogueScRsp, new LeaveRogueScRsp
         {
             Lineup = RogueResponseParts.BuildLineup(player),
             Scene = RogueResponseParts.BuildScene(player)
@@ -175,7 +209,7 @@ public sealed class HandlerGetRogueTalentInfoCsReq : PlayerHandler
 {
     protected override async Task OnHandle(Connection connection, PlayerInstance player)
     {
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.GetRogueTalentInfoScRsp,
+        await connection.SendPacket(BasePacket.Create(CmdIds.GetRogueTalentInfoScRsp,
             new GetRogueTalentInfoScRsp { JCOBJAMPOAL = player.RogueManager!.BuildTalentInfo() }));
     }
 }
@@ -189,7 +223,7 @@ public sealed class HandlerEnableRogueTalentCsReq : Handler<EnableRogueTalentCsR
         var rsp = await manager.EnableTalent((int)req.CKHCLKOALKE)
             ? new EnableRogueTalentScRsp { JCOBJAMPOAL = manager.BuildTalentInfo() }
             : new EnableRogueTalentScRsp { Retcode = (uint)Retcode.RetItemNotEnough };
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.EnableRogueTalentScRsp, rsp));
+        await connection.SendPacket(BasePacket.Create(CmdIds.EnableRogueTalentScRsp, rsp));
     }
 }
 
@@ -198,7 +232,7 @@ public sealed class HandlerGetRogueHandbookDataCsReq : PlayerHandler
 {
     protected override async Task OnHandle(Connection connection, PlayerInstance player)
     {
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.GetRogueHandbookDataScRsp,
+        await connection.SendPacket(BasePacket.Create(CmdIds.GetRogueHandbookDataScRsp,
             new GetRogueHandbookDataScRsp { HAMKPLCBEBG = RogueManager.BuildHandbookData() }));
     }
 }
@@ -210,7 +244,7 @@ public sealed class HandlerCommonRogueQueryCsReq : Handler<CommonRogueQueryCsReq
     {
         var rsp = new CommonRogueQueryScRsp();
         rsp.LFLCDNGALME.AddRange(RogueManager.BuildCommonQueryEntries(req.AGFFNBFBHDL));
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.CommonRogueQueryScRsp, rsp));
+        await connection.SendPacket(BasePacket.Create(CmdIds.CommonRogueQueryScRsp, rsp));
     }
 }
 
@@ -220,7 +254,7 @@ public sealed class HandlerCycleScoreRewardGetDataCsReq : PlayerHandler
 {
     protected override async Task OnHandle(Connection connection, PlayerInstance player)
     {
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.CycleScoreRewardGetDataScRsp,
+        await connection.SendPacket(BasePacket.Create(CmdIds.CycleScoreRewardGetDataScRsp,
             new CycleScoreRewardGetDataScRsp { NFEDANFBIBE = RogueManager.BuildCycleScoreData() }));
     }
 }
@@ -238,11 +272,19 @@ public sealed class HandlerHandleRogueCommonPendingActionCsReq : Handler<OFEDNNJ
             modeRsp = await player.RogueTournManager.HandlePendingAction(req);
         if (modeRsp != null)
         {
-            await connection.SendPacket(new PacketRogueScRsp(CmdIds.HandleRogueCommonPendingActionScRsp, modeRsp));
+            await connection.SendPacket(BasePacket.Create(CmdIds.HandleRogueCommonPendingActionScRsp, modeRsp));
             return;
         }
 
         var manager = player.RogueManager!;
+
+        // The run-start Trailblaze Blessing answer is its own arm and carries no queue position (official 4.7).
+        if (req.ILHBOODLNOH != null && await manager.AnswerBonus((int)req.ILHBOODLNOH.OOMKNHFIGAF) is { } bonusRsp)
+        {
+            await connection.SendPacket(BasePacket.Create(CmdIds.HandleRogueCommonPendingActionScRsp, bonusRsp));
+            return;
+        }
+
         var rsp = new HandleRogueCommonPendingActionScRsp();
 
         // Outside a Simulated Universe scene an unclaimed parameterless answer is another mode's arm, not a reroll.
@@ -262,13 +304,13 @@ public sealed class HandlerHandleRogueCommonPendingActionCsReq : Handler<OFEDNNJ
                 rsp.BFNEPPCNOOI = req.MPLGEEGOAMC;
             }
 
-            await connection.SendPacket(new PacketRogueScRsp(CmdIds.HandleRogueCommonPendingActionScRsp, rsp));
+            await connection.SendPacket(BasePacket.Create(CmdIds.HandleRogueCommonPendingActionScRsp, rsp));
             return;
         }
 
         // Field 1588 is the buff-select answer (yuukisr OPDCGJEKEKP); other arms are unrelated actions.
         var buffId = req.DLKIKBIDJDB?.BAOFIGFFMLN ?? 0;
-        var ret = manager.SelectBuff((int)buffId);
+        var ret = await manager.SelectBuff((int)buffId);
 
         if (ret is { } retcode and not Retcode.RetSucc)
         {
@@ -285,15 +327,11 @@ public sealed class HandlerHandleRogueCommonPendingActionCsReq : Handler<OFEDNNJ
             await manager.OpenRoomExit();
         }
 
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.HandleRogueCommonPendingActionScRsp, rsp));
+        await connection.SendPacket(BasePacket.Create(CmdIds.HandleRogueCommonPendingActionScRsp, rsp));
 
-        // A pick that completes a path-resonance threshold opens the aeon draft; the client needs it twice.
+        // A pick that completes a path-resonance threshold opens the aeon draft.
         if (ret == Retcode.RetSucc && manager.RogueInstance is { BuffSelect.HasSelection: true } inst)
-        {
             await connection.SendPacket(new PacketSyncRogueCommonPendingActionScNotify(RogueManager.BuildPendingAction(inst)));
-            if (GameConstants.IsVersion("4.5.0"))
-                await connection.SendPacket(new PacketSyncRogueCommonPendingActionScNotify(RogueManager.BuildPendingAction(inst)));
-        }
     }
 
     // Parameterless arms are reroll answers; a Simulated Universe run only holds a blessing draft to reroll.
@@ -311,7 +349,7 @@ public sealed class HandlerGetRogueAeonInfoCsReq : PlayerHandler
 {
     protected override async Task OnHandle(Connection connection, PlayerInstance player)
     {
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.GetRogueAeonInfoScRsp, new GetRogueAeonInfoScRsp()));
+        await connection.SendPacket(BasePacket.Create(CmdIds.GetRogueAeonInfoScRsp, new GetRogueAeonInfoScRsp()));
     }
 }
 
@@ -320,19 +358,41 @@ public sealed class HandlerGetRogueBuffEnhanceInfoCsReq : PlayerHandler
 {
     protected override async Task OnHandle(Connection connection, PlayerInstance player)
     {
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.GetRogueBuffEnhanceInfoScRsp,
-            new GetRogueBuffEnhanceInfoScRsp()));
+        // The generated name "retcode" is wrong: field 11 is the enhance list container (official 4.5 and 4.7 list
+        // one row per enhanceable blessing with its Cosmic Fragment price there).
+        var list = new HFGBCEKGFHK();
+        foreach (var (buffId, cost) in player.RogueManager!.GetEnhanceableBuffs())
+            list.EMAGFIBLNCJ.Add(new AEFFOCFJNBF
+            {
+                BuffId = (uint)buffId,
+                CostData = new ItemCostData
+                {
+                    ItemList = { new ItemCost { PileItem = new PileItem { ItemId = 31, ItemNum = (uint)cost } } }
+                }
+            });
+        await connection.SendPacket(BasePacket.Create(CmdIds.GetRogueBuffEnhanceInfoScRsp,
+            new GetRogueBuffEnhanceInfoScRsp { Retcode = list }));
     }
 }
 
 // Classic Simulated Universe enhance is the 18xx pair (obf CINMCBDCBMJ / NAHANHPHGGF); EnhanceRogueBuffCsReq/ScRsp
 // is the ChessRogue one.
 [Opcode(CmdIds.SimulatedRogueEnhanceRogueBuffCsReq)]
-public sealed class HandlerEnhanceRogueBuffCsReq : PlayerHandler
+public sealed class HandlerEnhanceRogueBuffCsReq : Handler<SimulatedRogueEnhanceRogueBuffCsReq>
 {
-    protected override async Task OnHandle(Connection connection, PlayerInstance player)
+    protected override async Task OnHandle(Connection connection, PlayerInstance player,
+        SimulatedRogueEnhanceRogueBuffCsReq req)
     {
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.RogueEnhanceRogueBuffScRsp, new RogueEnhanceRogueBuffScRsp()));
+        var (ret, level) = await player.RogueManager!.EnhanceBuff((int)req.MazeBuffId);
+        // Official 4.7: {KGKEJAKKLDP: true, CNEFDJCKAPL: {level, buff_id}} after the charge and grant notifies.
+        var rsp = ret == Retcode.RetSucc
+            ? new RogueEnhanceRogueBuffScRsp
+            {
+                KGKEJAKKLDP = true,
+                CNEFDJCKAPL = new ABOFJEIMLLJ { BuffId = req.MazeBuffId, Level = (uint)level }
+            }
+            : new RogueEnhanceRogueBuffScRsp { Retcode = (uint)ret };
+        await connection.SendPacket(BasePacket.Create(CmdIds.RogueEnhanceRogueBuffScRsp, rsp));
     }
 }
 
@@ -348,14 +408,14 @@ public sealed class HandlerPickRogueAvatarCsReq : Handler<PickRogueAvatarCsReq>
         var ret = await player.RogueManager!.PickTutorialAvatar(req);
         if (ret is { } code && code != Retcode.RetSucc)
         {
-            await connection.SendPacket(new PacketRogueScRsp(CmdIds.PickRogueAvatarScRsp,
+            await connection.SendPacket(BasePacket.Create(CmdIds.PickRogueAvatarScRsp,
                 new PickRogueAvatarScRsp { Retcode = (uint)code }));
             return;
         }
         var rsp = new PickRogueAvatarScRsp();
         rsp.BFEDFBEKOBI.AddRange(req.DFPPCAJDBFK);
         rsp.NOEPBNMJFGL.AddRange(req.NOEPBNMJFGL);
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.PickRogueAvatarScRsp, rsp));
+        await connection.SendPacket(BasePacket.Create(CmdIds.PickRogueAvatarScRsp, rsp));
     }
 }
 
@@ -364,9 +424,11 @@ public sealed class HandlerGetRogueCommonDialogueDataCsReq : PlayerHandler
 {
     protected override async Task OnHandle(Connection connection, PlayerInstance player)
     {
-        // A live Divergent Universe run answers with its Event-room talks (also the reconnect path).
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.GetRogueCommonDialogueDataScRsp,
-            player.RogueTournManager?.GetDialogueData() ?? new GetRogueCommonDialogueDataScRsp()));
+        // A live Divergent Universe run answers with its Event-room talks, a classic run with its Occurrence talk
+        // (also the reconnect path).
+        await connection.SendPacket(BasePacket.Create(CmdIds.GetRogueCommonDialogueDataScRsp,
+            player.RogueTournManager?.GetDialogueData() ?? player.RogueManager?.GetDialogueData() ??
+            new GetRogueCommonDialogueDataScRsp()));
     }
 }
 
@@ -378,11 +440,39 @@ public sealed class HandlerSelectRogueCommonDialogueOptionCsReq : Handler<Select
     {
         var tourn = player.RogueTournManager;
         var rsp = tourn == null ? null : await tourn.SelectDialogueOption((int)req.AIAFEKGBFIF, (int)req.HAFOKMHCGFM);
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.SelectRogueCommonDialogueOptionScRsp,
+        if (tourn != null && rsp != null)
+        {
+            await connection.SendPacket(BasePacket.Create(CmdIds.SelectRogueCommonDialogueOptionScRsp, rsp));
+            // A pick that ended the talk clears it from the client's set and releases the room after the response.
+            await tourn.FlushDialogueClose();
+            return;
+        }
+
+        var rogue = player.RogueManager;
+        rsp = rogue == null ? null : await rogue.SelectDialogueOption((int)req.AIAFEKGBFIF, (int)req.HAFOKMHCGFM);
+        await connection.SendPacket(BasePacket.Create(CmdIds.SelectRogueCommonDialogueOptionScRsp,
             rsp ?? new SelectRogueCommonDialogueOptionScRsp()));
-        // A pick that ended the talk clears it from the client's set and releases the room after the response.
-        if (rsp != null) await tourn!.FlushDialogueClose();
+        // A closing pick closes the classic talk after the response, then finishes the room.
+        if (rogue != null && rsp != null) await rogue.FlushDialoguePick();
     }
+}
+
+// The client's "talk over" for a classic Occurrence; official 4.7 answers it with the room's progress, not a response.
+[Opcode(CmdIds.FinishRogueCommonDialogueCsReq)]
+public sealed class HandlerFinishRogueCommonDialogueCsReq : Handler<FinishRogueCommonDialogueCsReq>
+{
+    protected override async Task OnHandle(Connection connection, PlayerInstance player,
+        FinishRogueCommonDialogueCsReq req)
+    {
+        if (player.RogueManager != null) await player.RogueManager.FinishDialogue((int)req.AIAFEKGBFIF);
+    }
+}
+
+// The client removes the finished event NPC itself; official 4.7 sends nothing back.
+[Opcode(CmdIds.RogueNpcDisappearCsReq)]
+public sealed class HandlerRogueNpcDisappearCsReq : PlayerHandler
+{
+    protected override Task OnHandle(Connection connection, PlayerInstance player) => Task.CompletedTask;
 }
 
 [Opcode(CmdIds.GetRogueEndlessActivityDataCsReq)]
@@ -390,7 +480,7 @@ public sealed class HandlerGetRogueEndlessActivityDataCsReq : PlayerHandler
 {
     protected override async Task OnHandle(Connection connection, PlayerInstance player)
     {
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.GetRogueEndlessActivityDataScRsp,
+        await connection.SendPacket(BasePacket.Create(CmdIds.GetRogueEndlessActivityDataScRsp,
             new GetRogueEndlessActivityDataScRsp()));
     }
 }
@@ -400,6 +490,6 @@ public sealed class HandlerRogueArcadeGetInfoCsReq : PlayerHandler
 {
     protected override async Task OnHandle(Connection connection, PlayerInstance player)
     {
-        await connection.SendPacket(new PacketRogueScRsp(CmdIds.RogueArcadeGetInfoScRsp, new RogueArcadeGetInfoScRsp()));
+        await connection.SendPacket(BasePacket.Create(CmdIds.RogueArcadeGetInfoScRsp, new RogueArcadeGetInfoScRsp()));
     }
 }

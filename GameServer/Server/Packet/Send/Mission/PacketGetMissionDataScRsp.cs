@@ -1,6 +1,9 @@
 using March7thHoney.Data;
+using March7thHoney.Data.Activity;
 using March7thHoney.Data.Excel;
+using March7thHoney.Database;
 using March7thHoney.Enums.Mission;
+using March7thHoney.GameServer.Game.Mission;
 using March7thHoney.GameServer.Game.Player;
 using March7thHoney.Kcp;
 using March7thHoney.Proto;
@@ -11,12 +14,19 @@ public class PacketGetMissionDataScRsp : BasePacket
 {
     public PacketGetMissionDataScRsp(PlayerInstance player) : base(CmdIds.GetMissionDataScRsp)
     {
-        var trackMissionId = player.MissionManager!.Data.TrackingMainMissionId;
+        var storedTrackId = player.MissionManager!.Data.TrackingMainMissionId;
+        var trackMissionId = storedTrackId;
         if (trackMissionId <= 0 || player.MissionManager.GetMainMissionStatus(trackMissionId) != MissionPhaseEnum.Accept)
             // Same auto-select rule as UpdateTrackMainMissionCsReq: never land on a hidden
             // Branch/Gap transition mission, and follow NextTrackMainMission after a beat closes.
             trackMissionId = player.MissionManager.ResolveTrackingMainMissionId(0);
-        player.MissionManager.Data.TrackingMainMissionId = trackMissionId;
+        if (trackMissionId != storedTrackId)
+        {
+            // This query path was the only assignment that skipped persistence. The response below
+            // already carries the resolved id, so no extra tracker response is needed here.
+            player.MissionManager.Data.TrackingMainMissionId = trackMissionId;
+            DatabaseHelper.MarkDirty(player.Uid);
+        }
 
         var proto = new GetMissionDataScRsp
         {
@@ -38,11 +48,16 @@ public class PacketGetMissionDataScRsp : BasePacket
 
         foreach (var mission in GameData.MainMissionData.Keys)
             if (player.MissionManager!.GetMainMissionStatus(mission) == MissionPhaseEnum.Accept)
-                proto.MainMissionList.Add(new MainMission
+            {
+                var mainMission = new MainMission
                 {
                     Id = (uint)mission,
                     Status = MissionStatus.MissionDoing
-                });
+                };
+                MissionSyncBuilder.FillMainCustomValues(mainMission,
+                    player.MissionManager.GetMainMissionCustomValues(mission));
+                proto.MainMissionList.Add(mainMission);
+            }
 
         // Prepared mains ride the same list, and their opener subs ride mission_list as Prepared: the
         // client builds a quest row from its subs, so a main without one shows no locked entry.
@@ -50,11 +65,14 @@ public class PacketGetMissionDataScRsp : BasePacket
         foreach (var mission in preparedMainIds)
         {
             if (!GameData.MainMissionData.TryGetValue(mission, out var preparedMain)) continue;
-            proto.MainMissionList.Add(new MainMission
+            var mainMission = new MainMission
             {
                 Id = (uint)mission,
                 Status = MissionStatus.MissionPrepared
-            });
+            };
+            MissionSyncBuilder.FillMainCustomValues(mainMission,
+                player.MissionManager.GetMainMissionCustomValues(mission));
+            proto.MainMissionList.Add(mainMission);
             preparedSubIds.AddRange(preparedMain.MissionInfo?.StartSubMissionList.Where(id => id > 0) ?? []);
         }
 

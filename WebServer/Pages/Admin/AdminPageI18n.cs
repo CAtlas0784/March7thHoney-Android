@@ -1,9 +1,8 @@
 namespace March7thHoney.WebServer.Pages;
 
 /// <summary>
-///     UI strings for the admin console, keyed by language tag. The page picks the language from the
-///     server setting (CHS/CHT -> zh-CN) unless the operator chose one explicitly; missing keys fall back to
-///     English and then to the key itself so a forgotten translation never breaks the page.
+///     Admin UI strings. Explicit language choice overrides the server setting (CHS/CHT -> zh-CN).
+///     Missing translations fall back to English, then the key.
 /// </summary>
 public static class AdminPageI18n
 {
@@ -232,7 +231,6 @@ public static class AdminPageI18n
         "overview.no_password": "未设密码",
         "overview.roles": "角色",
         "overview.server": "服务器",
-        "overview.public_mode": "公共模式",
         "overview.name": "名称",
         "overview.gateway": "网关",
         "overview.database": "数据库",
@@ -504,7 +502,6 @@ public static class AdminPageI18n
         "settings.pending": "{count} 项未保存",
         "settings.discard": "放弃修改",
         "settings.save_all": "保存修改",
-        "settings.public_mode_notice": "服务器运行在公共模式，修改只在内存中生效，不会写入 Config.json。",
         "settings.restart_notice": "部分已保存的设置需要重启服务器后才会生效。",
         "settings.restart_badge": "需重启",
         "settings.secret_configured": "已设置（留空保持不变）",
@@ -541,8 +538,9 @@ public static class AdminPageI18n
         "settings.field.ServerOption.FarmingDropRate": "掉落倍率",
         "settings.hint.ServerOption.FarmingDropRate": "1-999，影响副本与怪物掉落数量。",
         "settings.field.ServerOption.DailyResetHour": "每日刷新时刻",
-        "settings.hint.ServerOption.DailyResetHour": "0-23，服务器本地时区的整点；每日实训在此时刻刷新任务、活跃度与奖励档位。",
+        "settings.hint.ServerOption.DailyResetHour": "0-23，服务器本地时区的整点；每日实训在此时刻刷新任务、活跃度与奖励档位，列车补给凭证也在此时刻进入新的一天。",
         "settings.field.ServerOption.EnableMonthCard": "启用月卡",
+        "settings.hint.ServerOption.EnableMonthCard": "在充值商店上架列车补给凭证，每次购买增加 30 天（含当天，按每日刷新时刻计）；剩余不足 179 天时可继续购买。",
         "settings.field.ServerOption.EnableFakeRecharge": "模拟充值",
         "settings.hint.ServerOption.EnableFakeRecharge": "在商店显示古老梦华档位并直接发放。",
         "settings.field.ServerOption.AutoCreateUser": "自动创建账号",
@@ -589,7 +587,7 @@ public static class AdminPageI18n
         "settings.field.AntiAbuse.EmailRateLimitBlockSeconds": "邮件：封锁秒数",
         "settings.field.Email.Enabled": "启用邮件发送",
         "settings.field.Email.PublicBaseUrl": "邮件链接基地址",
-        "settings.hint.Email.PublicBaseUrl": "留空则使用请求的地址，例如 https://sr.example.com",
+        "settings.hint.Email.PublicBaseUrl": "发送邮件时必填，邮件中的链接只使用此地址，例如 https://sr.example.com",
         "settings.field.Email.LogoUrl": "邮件 Logo 地址",
         "settings.field.Email.Smtp.Host": "SMTP 主机",
         "settings.field.Email.Smtp.Port": "SMTP 端口",
@@ -635,6 +633,7 @@ public static class AdminPageI18n
         "settings.field.LogOption.DisableLogDetailPacket": "隐藏数据包详情",
         "settings.field.LogOption.SavePersonalDebugFile": "按玩家保存调试文件",
         "settings.field.LogOption.LogResourceCacheLoading": "记录资源缓存加载",
+        "settings.field.LogOption.ShowDebugInConsole": "调试日志输出到控制台",
         "hotfix.delivery": "下发方式",
         "hotfix.send": "向客户端下发热更新",
         "hotfix.send_hint": "关闭后客户端不会收到任何资源地址。",
@@ -956,7 +955,6 @@ public static class AdminPageI18n
         "overview.no_password": "No password",
         "overview.roles": "Roles",
         "overview.server": "Server",
-        "overview.public_mode": "Public mode",
         "overview.name": "Name",
         "overview.gateway": "Gateway",
         "overview.database": "Database",
@@ -1228,7 +1226,6 @@ public static class AdminPageI18n
         "settings.pending": "{count} unsaved",
         "settings.discard": "Discard",
         "settings.save_all": "Save changes",
-        "settings.public_mode_notice": "The server runs in public mode: changes apply in memory only and are not written to Config.json.",
         "settings.restart_notice": "Some saved settings only take effect after a server restart.",
         "settings.restart_badge": "Restart",
         "settings.secret_configured": "Configured (leave blank to keep)",
@@ -1265,8 +1262,9 @@ public static class AdminPageI18n
         "settings.field.ServerOption.FarmingDropRate": "Drop multiplier",
         "settings.hint.ServerOption.FarmingDropRate": "1-999, multiplies stage and monster drops.",
         "settings.field.ServerOption.DailyResetHour": "Daily reset hour",
-        "settings.hint.ServerOption.DailyResetHour": "0-23, hour in the server's local time zone at which daily training rolls new quests and clears points and claimed tiers.",
+        "settings.hint.ServerOption.DailyResetHour": "0-23, hour in the server's local time zone at which daily training rolls new quests and clears points and claimed tiers, and the supply pass moves to its next day.",
         "settings.field.ServerOption.EnableMonthCard": "Enable supply pass",
+        "settings.hint.ServerOption.EnableMonthCard": "List the Express Supply Pass in the recharge shop; each purchase adds 30 days counted from the daily reset, the day of purchase included, and another can be bought while fewer than 179 days are left.",
         "settings.field.ServerOption.EnableFakeRecharge": "Fake recharge",
         "settings.hint.ServerOption.EnableFakeRecharge": "Show Oneiric Shard tiers in the shop and grant them instantly.",
         "settings.field.ServerOption.AutoCreateUser": "Auto-create accounts",
@@ -1313,7 +1311,7 @@ public static class AdminPageI18n
         "settings.field.AntiAbuse.EmailRateLimitBlockSeconds": "Email: block (seconds)",
         "settings.field.Email.Enabled": "Email sending enabled",
         "settings.field.Email.PublicBaseUrl": "Public base URL for links",
-        "settings.hint.Email.PublicBaseUrl": "Leave empty to use the request address, e.g. https://sr.example.com",
+        "settings.hint.Email.PublicBaseUrl": "Required to send email; links in emails only use this address, e.g. https://sr.example.com",
         "settings.field.Email.LogoUrl": "Email logo URL",
         "settings.field.Email.Smtp.Host": "SMTP host",
         "settings.field.Email.Smtp.Port": "SMTP port",
@@ -1359,6 +1357,7 @@ public static class AdminPageI18n
         "settings.field.LogOption.DisableLogDetailPacket": "Hide packet details",
         "settings.field.LogOption.SavePersonalDebugFile": "Per-player debug files",
         "settings.field.LogOption.LogResourceCacheLoading": "Log resource cache loading",
+        "settings.field.LogOption.ShowDebugInConsole": "Print debug logs to the console",
         "hotfix.delivery": "Delivery",
         "hotfix.send": "Send hotfix to clients",
         "hotfix.send_hint": "When off, clients receive no resource URLs at all.",

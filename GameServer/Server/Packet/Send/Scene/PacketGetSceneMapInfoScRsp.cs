@@ -66,10 +66,8 @@ public class PacketGetSceneMapInfoScRsp : BasePacket
             var currentScene = player.SceneInstance?.FloorId == floorId ? player.SceneInstance : null;
             mazeMap.ClientGroupMissionInfo = player.MissionManager!.BuildSceneMissionInfo(floorInfo, (int)floorId);
 
-            // Real "opened/total" chest counters: the map screen renders these per bucket. Total = the floor's
-            // chest props classified through their MazeChest ChestType tags; opened = those whose live or
-            // persisted state is an opened state. Official floor 20111001 mid-run ships NORMAL 4/7 ·
-            // CHALLENGE 1/2 · PUZZLE 1/5 where the config classifies 7 normal / 2 challenge / 4 puzzle + 1 hidden.
+            // The map shows opened/total per MazeChest ChestType bucket, using live or saved prop states.
+            // Official floor 20111001 mid-run: NORMAL 4/7, CHALLENGE 1/2, PUZZLE 1/5 (4 puzzle + 1 hidden).
             AppendFloorChestCounts(mazeMap, floorInfo, player, (int)floorId);
 
             var floorSavedData = currentScene?.BuildClientFloorSavedData()
@@ -80,12 +78,16 @@ public class PacketGetSceneMapInfoScRsp : BasePacket
             var dimensionGroups = floorInfo.DimensionList.FirstOrDefault(x => x.ID == (int)mazeMap.DimensionId)?
                 .GroupIDList.ToHashSet();
             var missionData = player.MissionManager!.Data;
-            var runningBattleIds = player.MissionManager.GetRunningSubMissionList()
+            var runningSubs = player.MissionManager.GetRunningSubMissionList();
+            var runningBattleIds = runningSubs
                 .Where(x => x.FinishType == MissionFinishTypeEnum.StageWin)
                 .Select(x => x.ParamInt1).ToHashSet();
-            var dropInert = mapData.PlaneID == 80112 ||
-                            GameData.MazePlaneData.TryGetValue(mapData.PlaneID, out var inertPlane) &&
-                            inertPlane.PlaneType == PlaneTypeEnum.Raid;
+            var runningFloorGroupIds = runningSubs
+                .Where(x => x.LevelFloorID == (int)floorId && x.GroupIDList != null)
+                .SelectMany(x => x.GroupIDList!)
+                .ToHashSet();
+            var dropInert = GameData.MazePlaneData.TryGetValue(mapData.PlaneID, out var inertPlane) &&
+                            SceneCompatRules.DropsInertServerGroups(mapData.PlaneID, inertPlane.PlaneType);
             foreach (var group in floorInfo.Groups.Values)
             {
                 if (currentScene != null && group.LoadSide != GroupLoadSideEnum.Client) continue;
@@ -100,7 +102,7 @@ public class PacketGetSceneMapInfoScRsp : BasePacket
                     foreach (var conditionId in unlock.Conditions)
                     {
                         if (!GameData.GroupSystemUnlockDataData.TryGetValue(conditionId, out var config)) continue;
-                        var matched = player.QuestManager?.UnlockHandler.GetUnlockStatus(config.UnlockID) == true;
+                        var matched = player.QuestManager?.FuncUnlockChecker.GetUnlockStatus(config.UnlockID) == true;
                         if (unlock.Operation == OperationEnum.Or && matched)
                         {
                             unlocked = true;
@@ -118,14 +120,13 @@ public class PacketGetSceneMapInfoScRsp : BasePacket
                     if (!unlocked) continue;
                 }
 
-                if (group.OwnerMainMissionID != 0 &&
-                    player.MissionManager.GetMainMissionStatus(group.OwnerMainMissionID) != MissionPhaseEnum.Accept)
-                    continue;
+                if (!player.MissionManager.IsGroupOwnerMissionActive((int)floorId, group)) continue;
                 if (!group.LoadCondition.IsTrue(missionData) ||
                     group.UnloadCondition.IsTrue(missionData, false) ||
                     group.ForceUnloadCondition.IsTrue(missionData, false) ||
                     !group.SavedValueCondition.IsTrue(floorSavedData) ||
-                    (group.RelatedBattleId.Count > 0 && !group.RelatedBattleId.Any(runningBattleIds.Contains)))
+                    (group.RelatedBattleId.Count > 0 && !group.RelatedBattleId.Any(runningBattleIds.Contains) &&
+                     !runningFloorGroupIds.Contains(group.Id)))
                     continue;
 
                 mazeMap.MazeGroupList.Add(new MazeGroup { GroupId = (uint)group.Id });
@@ -189,6 +190,8 @@ public class PacketGetSceneMapInfoScRsp : BasePacket
             {
                 foreach (var prop in player.SceneInstance.Entities.Values.OfType<EntityProp>())
                 {
+                    // Client-only props carry no server state and are withheld from the scene payload too.
+                    if (prop.PropInfo.IsClientOnly) continue;
                     if (mazeMap.MazePropList.Any(x => x.GroupId == (uint)prop.GroupId && x.ConfigId == (uint)prop.InstId))
                         continue;
 

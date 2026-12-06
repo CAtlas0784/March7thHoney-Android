@@ -40,6 +40,12 @@ namespace March7thHoney.Data.Config.Task;
 [MemoryPackUnion(32, typeof(AdventureTriggerTargetAbility))]
 [MemoryPackUnion(33, typeof(AdvByContainBehaviorFlag))]
 [MemoryPackUnion(34, typeof(PropSetupTrigger))]
+[MemoryPackUnion(35, typeof(WaitCustomString))]
+[MemoryPackUnion(36, typeof(FinishPerformanceMission))]
+// Tags 35 and 36 are already owned by WaitCustomString and FinishPerformanceMission. New types use the
+// next free values so existing serialized tasks keep their original tag and stay readable.
+[MemoryPackUnion(37, typeof(PlayerRemoteControlOtherEntity))]
+[MemoryPackUnion(38, typeof(ByHeroGender))]
 public abstract partial class TaskConfigInfo
 {
     public string Type { get; set; } = "";
@@ -77,6 +83,22 @@ public abstract partial class TaskConfigInfo
         if (typeStr == "PropSetupTrigger")
         {
             var res = PropSetupTrigger.LoadFromJsonObject(json);
+            res.Type = type;
+            return res;
+        }
+
+        // Caches written before these two types existed hold them as UnknownTaskConfigInfo, which only
+        // disables the custom-string waiter resolution until the cache is rebuilt.
+        if (typeStr == "WaitCustomString")
+        {
+            var res = WaitCustomString.LoadFromJsonObject(json);
+            res.Type = type;
+            return res;
+        }
+
+        if (typeStr == "FinishPerformanceMission")
+        {
+            var res = FinishPerformanceMission.LoadFromJsonObject(json);
             res.Type = type;
             return res;
         }
