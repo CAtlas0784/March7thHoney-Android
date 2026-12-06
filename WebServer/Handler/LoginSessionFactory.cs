@@ -36,6 +36,7 @@ internal static class LoginSessionFactory
             {
                 var autoEmail = BuildAutoCreateEmail(normalizedAccount);
                 accountData = AccountHelper.CreatePublicAccount(normalizedAccount, autoEmail, normalizedPassword, identityKeys);
+                AccountRiskHelper.RecordRegistration(accountData, identityKeys: identityKeys);
             }
             catch (Exception ex)
             {
@@ -45,12 +46,18 @@ internal static class LoginSessionFactory
         }
 
         if (accountData == null)
+        {
+            AccountRiskHelper.RecordLoginFailure(null, (identityKeys as LoginIdentityContext)?.IpAddress, "http_login");
             return false;
+        }
 
         var canonicalAccount = AccountData.GetAccountByUid(accountData.Uid) ?? accountData;
         // Passwordless accounts must be provisioned by an administrator; first login cannot claim them.
         if (!canonicalAccount.HasPassword() || !canonicalAccount.VerifyPassword(normalizedPassword))
+        {
+            AccountRiskHelper.RecordLoginFailure(canonicalAccount, (identityKeys as LoginIdentityContext)?.IpAddress, "http_login");
             return false;
+        }
 
         if (!CanAuthenticate(canonicalAccount, identityKeys, out failure, "password_login"))
             return false;
@@ -58,6 +65,13 @@ internal static class LoginSessionFactory
         var username = canonicalAccount.Username ?? normalizedAccount;
         canonicalAccount.AddKnownIdentityKeys(identityKeys);
         canonicalAccount.SyncPermissionsWithRole();
+        AccountRiskHelper.RecordLoginSuccess(canonicalAccount, isConsole: false, sourceOverride: "http_login", identityKeys: identityKeys);
+        if (AccountBanHelper.TryGetActiveBan(canonicalAccount, identityKeys, out var riskBan, "password_login_risk"))
+        {
+            canonicalAccount.ClearLoginTokens();
+            failure = LoginFailure.Banned(riskBan);
+            return false;
+        }
         var dispatchToken = canonicalAccount.GenerateDispatchToken();
         session = new LoginSession(
             canonicalAccount.Uid.ToString(),
@@ -92,7 +106,7 @@ internal static class LoginSessionFactory
             return true;
 
         account.ClearLoginTokens();
-        failure = LoginFailure.EmailVerificationRequired();
+        failure = new LoginFailure(WebConstants.RetcodeInvalidData, LegacyEmailBinding.DenialMessage(account));
         return false;
     }
 

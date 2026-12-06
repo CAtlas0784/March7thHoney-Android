@@ -41,6 +41,8 @@ config.ServerOption.WelcomeMail.Enabled = false;
 config.WebSecurity.EnableRsaLoginDecrypt = false;
 var auth = config.ServerOption.Auth;
 auth.PasswordHashIterations = 10000;
+// These fixtures exercise legacy registrations and game login; EmailLinkRegression covers the email-code policy.
+auth.RequireEmailCodeForRegistration = false;
 auth.SendVerificationEmailOnRegister = false;
 auth.AntiAbuse.RateLimitEnabled = false;
 auth.AntiAbuse.LoginRateLimitEnabled = false;
@@ -368,6 +370,7 @@ Check("web ban blocks game login", banned.Status == HttpStatusCode.OK &&
 await Web(client, $"/external/web-account/v1/accounts/{webAccount.Uid}/ban", method: HttpMethod.Delete);
 Check("web unban restores game login", Ok(await LoginAs("WebPlayer", WebPassword2)));
 Check("web account lookup reports missing accounts", WebError(await Web(client, "/external/web-account/v1/accounts/999999")) == "not_found");
+await LegacyBindingRegression.Run(client, WebSecret, Password, Check);
 
 // Behind a local reverse proxy, a relayed public request is not "local" even with the right secret.
 await using (var proxyApp = WebProgram.BuildWebApp([], 0, "http://127.0.0.1:0"))
@@ -393,6 +396,9 @@ await BanRegression.Run(client, admin, Password, Check);
 
 // Reset and verification links must never point at the Host header of the request.
 await EmailLinkRegression.Run(client, Password, Check);
+
+// Batch reseller suspicion scoring, cluster discovery, whitelisting, and automated enforcement.
+await RiskControlRegression.Run(client, admin, Password, Check);
 
 Console.WriteLine($"Auth regression failures: {failures.Count}");
 if (serve && failures.Count == 0)

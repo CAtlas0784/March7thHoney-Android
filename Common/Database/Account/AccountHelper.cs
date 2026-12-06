@@ -12,14 +12,19 @@ public static class AccountHelper
     private static int _nextUid = 10001;
 
     public static AccountData CreatePublicAccount(string username, string email, string password,
-        IReadOnlyCollection<string> identityKeys)
+        IReadOnlyCollection<string> identityKeys) => CreatePublicAccount(username, email, password, identityKeys, false);
+
+    public static AccountData CreatePublicAccount(string username, string email, string password,
+        IReadOnlyCollection<string> identityKeys, bool emailVerified)
     {
         // Keep policy checks, UID allocation and identity persistence in one critical section.
         lock (CreationLock)
         {
             var auth = ConfigManager.Config.ServerOption.Auth;
             if (!auth.EnableRegistration) throw new InvalidOperationException("Registration is disabled");
-            if (IdentityBlockHelper.TryGetActiveBan(identityKeys, out var ban))
+            if (auth.RequireEmailCodeForRegistration && !emailVerified)
+                throw new InvalidOperationException("Verify your email on the registration page before creating an account.");
+            if (IdentityBlockHelper.TryGetActiveBan(identityKeys, out var ban, registration: true))
             {
                 AccountBanHelper.LogRejection("public_registration", null, ban, identityKeys);
                 throw new InvalidOperationException(ban.FormatLoginMessage());
@@ -30,7 +35,7 @@ public static class AccountHelper
                     identityKeys, auth.AntiAbuse.RegistrationIdentityMode, out _))
                 throw new InvalidOperationException("Registration is not available for this device or network");
             ValidatePassword(password);
-            return CreateAccount(username, email, password, 0, null, identityKeys: identityKeys);
+            return CreateAccountCore(username, email, password, 0, null, emailVerified, identityKeys);
         }
     }
 
@@ -141,6 +146,11 @@ public static class AccountHelper
 
     public static void SetEmail(AccountData account, string email, bool verified)
     {
+        lock (CreationLock) SetEmailCore(account, email, verified);
+    }
+
+    private static void SetEmailCore(AccountData account, string email, bool verified)
+    {
         email = NormalizeAndValidateEmail(email);
         var existing = AccountData.GetAccountByEmail(email);
         if (existing != null && existing.Uid != account.Uid) throw new Exception("Email already exists");
@@ -148,6 +158,43 @@ public static class AccountHelper
         account.SetEmail(email, verified);
     }
 
+    public static bool BindPlayerEmail(AccountData account, string email, string? verifiedPasswordHash)
+    {
+        email = NormalizeAndValidateEmail(email);
+        lock (CreationLock)
+        {
+            if (string.IsNullOrEmpty(verifiedPasswordHash) || account.PasswordHash != verifiedPasswordHash ||
+                !ReferenceEquals(account, AccountData.GetAccountByUid(account.Uid)) || account.IsDeleting ||
+                !LegacyEmailBinding.IsMailbox(email) || LegacyEmailBinding.HasVerifiedMailbox(account) ||
+                account.WebsiteBindingOwner != null || AccountBanHelper.TryGetActiveBan(account, null, out _) ||
+                (AccountData.GetAccountByEmail(email) is { } other && other.Uid != account.Uid)) return false;
+            account.SetEmail(email, true, null, requireDurable: true);
+            return true;
+        }
+    }
+
+    public static string? BindExisting(int uid, string owner, string email, string password)
+    {
+        email = NormalizeAndValidateEmail(email);
+        if (!Guid.TryParseExact(owner, "D", out _) || !LegacyEmailBinding.IsMailbox(email)) return "invalid_email";
+        var account = AccountData.GetAccountByUid(uid);
+        if (account == null || !account.HasPassword() || password.Length is 0 or > 1024) return "binding_denied";
+        var hash = account.PasswordHash;
+        if (!account.VerifyPassword(password)) return "binding_denied";
+        lock (CreationLock)
+        {
+            if (!ReferenceEquals(account, AccountData.GetAccountByUid(uid)) || account.IsDeleting ||
+                account.PasswordHash != hash || AccountBanHelper.TryGetActiveBan(account, null, out _) ||
+                (account.WebsiteBindingOwner != null && account.WebsiteBindingOwner != owner) ||
+                (LegacyEmailBinding.HasVerifiedMailbox(account) &&
+                 AccountData.NormalizeEmail(account.Email) != AccountData.NormalizeEmail(email))) return "binding_denied";
+            if (AccountData.GetAccountByEmail(email) is { } existing && existing.Uid != uid) return "email_taken";
+            // Persist the stable owner and mailbox together. A retry after a lost web DB commit can finish,
+            // but a different site user cannot inherit the claim. Do not change game credentials or saves.
+            account.SetEmail(email, true, owner);
+            return null;
+        }
+    }
     public static string NormalizeAndValidateEmail(string? email)
     {
         if (string.IsNullOrWhiteSpace(email))

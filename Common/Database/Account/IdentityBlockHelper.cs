@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using March7thHoney.Util;
 
 namespace March7thHoney.Database.Account;
@@ -22,20 +23,47 @@ public static class IdentityBlockHelper
 
     public static List<IdentityBlockData> GetSnapshot() => Blocks.Values.OrderByDescending(x => x.CreatedAt).ToList();
 
-    public static bool TryGetActiveBan(IEnumerable<string>? keys, out AccountBanStatus status)
+    public static bool TryGetActiveBan(IEnumerable<string>? keys, out AccountBanStatus status, bool registration = false)
     {
+        var context = keys as LoginIdentityContext;
+        if (AccountRiskHelper.IsIdentityAllowed(keys, context?.IpAddress))
+        {
+            status = AccountBanStatus.Inactive;
+            return false;
+        }
+
         foreach (var key in AccountBanHelper.NormalizeIdentityKeys(keys))
-            if (Blocks.TryGetValue(key, out var block) && block.GetStatus() is { IsActive: true } active)
+        {
+            if (Blocks.TryGetValue(key, out var block) &&
+                (!block.RegistrationOnly || registration) &&
+                block.GetStatus() is { IsActive: true } active)
             {
                 status = active;
                 return true;
             }
+        }
+
+        if (context?.IpAddress is { } rawIp && IPAddress.TryParse(rawIp, out var ipAddress))
+        {
+            if (ipAddress.IsIPv4MappedToIPv6) ipAddress = ipAddress.MapToIPv4();
+            foreach (var block in Blocks.Values)
+            {
+                if (block.Kind != "cidr" || (block.RegistrationOnly && !registration)) continue;
+                if (block.GetStatus() is not { IsActive: true } active) continue;
+                if (IPNetwork.TryParse(block.Value, out var network) && network.Contains(ipAddress))
+                {
+                    status = active;
+                    return true;
+                }
+            }
+        }
+
         status = AccountBanStatus.Inactive;
         return false;
     }
 
     public static IdentityBlockData Block(string kind, string value, string? reason, long expireAt,
-        bool isIdentityKey = false)
+        bool isIdentityKey = false, bool registrationOnly = false, string source = "manual", string ruleId = "")
     {
         if (DatabaseHelper.Instance == null) throw new InvalidOperationException("Database is not initialized");
         string? key;
@@ -51,11 +79,17 @@ public static class IdentityBlockHelper
             {
                 "ip" => AccountBanHelper.NormalizeIpAddress(value) ?? "",
                 "device" => AccountBanHelper.NormalizeDeviceValue(value) ?? "",
-                _ => throw new ArgumentException("Kind must be ip or device")
+                "cidr" => AccountBanHelper.NormalizeCidr(value) ?? "",
+                _ => throw new ArgumentException("Kind must be ip, cidr or device")
             };
-            key = kind == "ip" ? AccountBanHelper.CreateIpIdentityKey(value) : AccountBanHelper.CreateDeviceIdentityKey(value);
+            key = kind switch
+            {
+                "ip" => AccountBanHelper.CreateIpIdentityKey(value),
+                "cidr" => AccountBanHelper.CreateCidrIdentityKey(value),
+                _ => AccountBanHelper.CreateDeviceIdentityKey(value)
+            };
         }
-        if (string.IsNullOrEmpty(key)) throw new ArgumentException("Invalid IP address or device ID");
+        if (string.IsNullOrEmpty(key)) throw new ArgumentException("Invalid IP address, CIDR prefix or device ID");
         if ((reason?.Length ?? 0) > 512) throw new ArgumentException("Reason is too long");
 
         lock (SyncRoot)
@@ -67,7 +101,8 @@ public static class IdentityBlockHelper
                 var replacement = new IdentityBlockData
                 {
                     Uid = existing.Uid, IdentityKey = key, Kind = kind, Value = value,
-                    Reason = reason?.Trim() ?? "", CreatedAt = Extensions.GetUnixSec(), ExpireAt = expireAt
+                    Reason = reason?.Trim() ?? "", CreatedAt = Extensions.GetUnixSec(), ExpireAt = expireAt,
+                    RegistrationOnly = registrationOnly, Source = source, RuleId = ruleId
                 };
                 DatabaseHelper.UpdateInstanceStrict(existing, replacement);
                 Blocks[key] = replacement;
@@ -79,7 +114,8 @@ public static class IdentityBlockHelper
             var block = new IdentityBlockData
             {
                 Uid = id, IdentityKey = key, Kind = kind, Value = value,
-                Reason = reason?.Trim() ?? "", CreatedAt = Extensions.GetUnixSec(), ExpireAt = expireAt
+                Reason = reason?.Trim() ?? "", CreatedAt = Extensions.GetUnixSec(), ExpireAt = expireAt,
+                RegistrationOnly = registrationOnly, Source = source, RuleId = ruleId
             };
             DatabaseHelper.SaveInstance(block);
             Blocks[key] = block;

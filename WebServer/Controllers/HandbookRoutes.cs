@@ -93,6 +93,29 @@ public static class HandbookRoutes
         return entry;
     }
 
+    public static string? TryReadRawHandbook(string? requestedLang, out string resolvedLang)
+    {
+        resolvedLang = "";
+        var langs = GetLanguages();
+        if (langs.Count == 0) return null;
+
+        var preferred = !string.IsNullOrWhiteSpace(requestedLang)
+            ? [requestedLang.Trim(), "CHS", "CHT", "EN"]
+            : new[] { ConfigManager.Config.ServerOption.Language ?? "CHS", "CHS", "CHT", "EN" };
+
+        foreach (var cand in preferred)
+        {
+            var hit = langs.FirstOrDefault(l => string.Equals(l, cand, StringComparison.OrdinalIgnoreCase));
+            if (hit == null) continue;
+            resolvedLang = hit;
+            var cached = GetCachedEntry(hit);
+            return Encoding.UTF8.GetString(cached.Raw);
+        }
+
+        resolvedLang = langs[0];
+        return Encoding.UTF8.GetString(GetCachedEntry(resolvedLang).Raw);
+    }
+
     public static List<string> GetLanguages()
     {
         var dir = new DirectoryInfo(HandbookDir);

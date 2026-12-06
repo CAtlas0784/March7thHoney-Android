@@ -28,7 +28,7 @@ namespace March7thHoney.WebServer.Controllers;
 ///         so the password travels once) and the original uid+password body the launcher's console tab sends.
 ///     </para>
 /// </summary>
-public static class ConsoleRoutes
+public static partial class ConsoleRoutes
 {
     private static readonly Logger Logger = new("PlayerConsole");
 
@@ -46,6 +46,11 @@ public static class ConsoleRoutes
         app.MapPost("/player/catalog", (Delegate)Catalog);
         app.MapPost("/player/exec", (Delegate)Exec);
         app.MapPost("/player/self-reset", (Delegate)SelfReset);
+        app.MapPost("/player/email/code", (Delegate)((HttpContext ctx) => BindEmail(ctx, false)));
+        app.MapPost("/player/email/bind", (Delegate)((HttpContext ctx) => BindEmail(ctx, true)));
+        app.MapPost("/player/gridfight/status", (Delegate)((HttpContext ctx) => ReadGridFight(ctx, false)));
+        app.MapPost("/player/gridfight/catalog", (Delegate)((HttpContext ctx) => ReadGridFight(ctx, true)));
+        MapConsoleFeatureRoutes(app);
 
         // Keep the original launcher integration working while /player is the canonical browser route.
         app.MapGet("/console", () => Results.Redirect("/player/index.html"));
@@ -74,28 +79,84 @@ public static class ConsoleRoutes
     private static async Task<IResult> Login(HttpContext ctx)
     {
         var body = await ReadBodyAsync(ctx.Request);
-        var uidText = Text(body, "username", "uid");
+        var browser = PlayerBrowserSession.Requested(ctx.Request);
+        if (browser && !PlayerBrowserSession.Allowed(ctx.Request))
+            return ConsoleJson(1, "Use the player console on its HTTPS origin.", null, 403);
+        var identifier = Text(body, "identifier", "uid", "username", "email").Trim();
+        if (identifier.Length is 0 or > 254) return ConsoleJson(1, "Invalid account or password.", null, 401);
 
         // Count every sign-in attempt, wrong or right: this is the one endpoint that trades a password
         // for a long-lived token, so it is the one worth throttling per IP/account.
-        var identityKeys = AccountBanHelper.BuildIdentityKeys([], ctx.Connection.RemoteIpAddress?.ToString());
-        if (AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Login, identityKeys, uidText, out var limited))
+        var identityKeys = LoginIdentityContextFactory.Build(ctx.Request);
+        if (AuthRateLimiter.TryRejectBlocked(ctx, AuthRateLimitAction.Login, identityKeys, null, out var blocked))
+            return blocked;
+        var resolved = ResolveLoginAccount(identifier, Text(body, "identifier").Length == 0);
+        if (AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Login, identityKeys,
+                resolved?.Uid.ToString() ?? identifier, out var limited))
             return limited;
 
-        if (!TryResolveCredentials(ctx, uidText, Text(body, "password"), true, out var account,
+        if (!TryVerifyCredentials(ctx, resolved, Text(body, "password"), true, out var account,
                 out var credentialFingerprint, out var error))
             return error;
         if (!TryRejectBan(account, out var banned))
             return banned;
 
+        account.AddKnownIdentityKeys(identityKeys);
+        AccountRiskHelper.RecordLoginSuccess(account, isConsole: true);
+        if (!TryRejectBan(account, out var autoBanned))
+            return autoBanned;
         var session = PlayerConsoleSessionManager.Create(account, credentialFingerprint);
+        var player = BuildPlayerData(account, session.ExpiresAt.ToUnixTimeSeconds());
+        ctx.Response.Headers.CacheControl = "no-store";
+        if (browser)
+        {
+            PlayerConsoleSessionManager.Revoke(PlayerBrowserSession.Read(ctx.Request));
+            var remember = string.Equals(Text(body, "remember"), "true", StringComparison.OrdinalIgnoreCase);
+            PlayerBrowserSession.Set(ctx, session.Token, remember ? session.ExpiresAt : null);
+            return Results.Json(new ConsoleEnvelope<ConsolePlayerData>(0, "OK", player));
+        }
         return Results.Json(new ConsoleEnvelope<ConsoleLoginData>(0, "OK",
-            new ConsoleLoginData(session.Token, BuildPlayerData(account, session.ExpiresAt.ToUnixTimeSeconds()))));
+            new ConsoleLoginData(session.Token, player)));
+    }
+
+    private static AccountData? ResolveLoginAccount(string identifier, bool legacy)
+    {
+        var numeric = int.TryParse(identifier, out var uid);
+        if (legacy && numeric) return AccountData.GetAccountByUid(uid);
+        return AccountData.GetAccountByLoginIdentifier(identifier) ?? (numeric ? AccountData.GetAccountByUid(uid) : null);
+    }
+
+    private static async Task<IResult> BindEmail(HttpContext ctx, bool confirm)
+    {
+        ctx.Response.Headers.CacheControl = "no-store";
+        if (!PlayerBrowserSession.Allowed(ctx.Request)) return ConsoleJson(1, "Invalid browser origin.", null, 403);
+        var body = await ReadBodyAsync(ctx.Request);
+        if (!TryAuthenticate(ctx, body, out var account, out _, out var error)) return error;
+        if (account.WebsiteBindingOwner != null || LegacyEmailBinding.HasVerifiedMailbox(account))
+            return ConsoleJson(1, "邮箱已绑定 / Email already linked.", null, 409);
+        string email;
+        try { email = AccountHelper.NormalizeAndValidateEmail(Text(body, "email")); }
+        catch { return ConsoleJson(1, "邮箱格式不正确 / Invalid email.", null, 400); }
+        if (!LegacyEmailBinding.IsMailbox(email)) return ConsoleJson(1, "请输入有效邮箱 / Enter a valid mailbox.", null, 400);
+        var hash = account.PasswordHash;
+        var scope = $"player:{account.Uid}:{PlayerConsoleSessionManager.GetCredentialFingerprint(account)}";
+        if (!confirm) return await RegistrationEmailCodes.Issue(ctx, email, scope, AccountEmailSender.SendBindingCodeAsync);
+        var password = Text(body, "password");
+        if (password.Length > 1024) return ConsoleJson(1, "Invalid password.", null, 400);
+        if (!WebCredentialVerifier.TryVerify(ctx, account, password, "player_email", out var failure))
+            return failure.Response ?? ConsoleJson(1, "密码校验失败 / Password check failed.", null, 403);
+        if (!RegistrationEmailCodes.Consume(email, Text(body, "challenge"), Text(body, "code"), scope))
+            return ConsoleJson(1, "验证码不正确或已过期 / Invalid or expired code.", null, 400);
+        return AccountHelper.BindPlayerEmail(account, email, hash) ? ConsoleJson(0, "OK", "")
+            : ConsoleJson(1, "无法绑定此邮箱 / This mailbox cannot be linked.", null, 409);
     }
 
     private static async Task<IResult> Logout(HttpContext ctx)
     {
+        if (PlayerBrowserSession.Requested(ctx.Request) && !PlayerBrowserSession.Allowed(ctx.Request))
+            return ConsoleJson(1, "Invalid browser origin.", null, 403);
         PlayerConsoleSessionManager.Revoke(await ResolveTokenAsync(ctx));
+        if (PlayerBrowserSession.Allowed(ctx.Request)) PlayerBrowserSession.Clear(ctx);
         return ConsoleJson(0, "OK", "Signed out.");
     }
 
@@ -221,7 +282,7 @@ public static class ConsoleRoutes
         error = default!;
 
         var token = ResolveToken(ctx, body);
-        if (!string.IsNullOrWhiteSpace(token))
+        if (!string.IsNullOrWhiteSpace(token) || PlayerBrowserSession.Requested(ctx.Request))
         {
             if (!PlayerConsoleSessionManager.TryResolve(token, out var session, out var resolved))
             {
@@ -231,9 +292,21 @@ public static class ConsoleRoutes
 
             account = resolved;
             expiresAt = session.ExpiresAt.ToUnixTimeSeconds();
+            if (!account.CanLogin())
+            {
+                PlayerConsoleSessionManager.Revoke(token);
+                error = ConsoleJson(1, "Account is not available for sign-in.", null, 403);
+                return false;
+            }
+            if (IdentityBlockHelper.TryGetActiveBan(LoginIdentityContextFactory.Build(ctx.Request), out var block))
+            {
+                error = ConsoleJson(1, block.FormatLoginMessage(), null, 403);
+                return false;
+            }
         }
         // A password-authenticated call has no session behind it, so nothing to report an expiry for.
-        else if (!TryResolveCredentials(ctx, Text(body, "username", "uid"), Text(body, "password"), false,
+        else if (!TryVerifyCredentials(ctx, int.TryParse(Text(body, "username", "uid"), out var uid)
+                     ? AccountData.GetAccountByUid(uid) : null, Text(body, "password"), false,
                      out account, out _, out error))
         {
             return false;
@@ -247,23 +320,16 @@ public static class ConsoleRoutes
         return true;
     }
 
-    private static bool TryResolveCredentials(HttpContext ctx, string uidText, string password, bool attemptCounted,
+    private static bool TryVerifyCredentials(HttpContext ctx, AccountData? resolved, string password, bool attemptCounted,
         out AccountData account, out string credentialFingerprint, out IResult error)
     {
         account = null!;
         credentialFingerprint = "";
         error = default!;
 
-        if (!int.TryParse(uidText, out var uid))
-        {
-            error = ConsoleJson(1, "Username field must be the player's UID (integer).", null, 400);
-            return false;
-        }
-
-        var resolved = AccountData.GetAccountByUid(uid);
         if (resolved == null)
         {
-            error = ConsoleJson(1, "uid not found on server", null, 400);
+            error = ConsoleJson(1, "Invalid account or password.", null, 401);
             return false;
         }
 
@@ -271,10 +337,15 @@ public static class ConsoleRoutes
         if (!WebCredentialVerifier.TryVerify(ctx, resolved, password, "player_console", out var failure,
                 attemptCounted))
         {
-            error = failure.Response ?? ConsoleJson(1, failure.Message, null, failure.StatusCode);
+            error = failure.Response ?? ConsoleJson(1, failure.StatusCode == 401 ? "Invalid account or password." : failure.Message, null, failure.StatusCode);
             return false;
         }
 
+        if (!resolved.CanLogin())
+        {
+            error = ConsoleJson(1, "Account is not available for sign-in. Verify your email if required.", null, 403);
+            return false;
+        }
         if (!string.Equals(credentialFingerprint, PlayerConsoleSessionManager.GetCredentialFingerprint(resolved),
                 StringComparison.Ordinal))
         {
@@ -310,7 +381,7 @@ public static class ConsoleRoutes
             Listener.GetActiveConnection(account.Uid)?.Player != null,
             account.HasPassword(),
             SplitPermissions(account.GetEffectivePermissions()),
-            expiresAt);
+            expiresAt, LegacyEmailBinding.HasVerifiedMailbox(account) || account.WebsiteBindingOwner != null);
     }
 
     private static List<string> SplitPermissions(string? permissions)
@@ -329,6 +400,7 @@ public static class ConsoleRoutes
 
     private static string? ResolveToken(HttpContext ctx, JsonNode? body)
     {
+        if (PlayerBrowserSession.Requested(ctx.Request)) return PlayerBrowserSession.Read(ctx.Request);
         if (AuthHeaders.TryGetBearerToken(ctx.Request, out var bearer))
             return bearer;
 

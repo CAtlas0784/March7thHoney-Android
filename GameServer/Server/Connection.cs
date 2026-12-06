@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Net;
 using March7thHoney.Database;
+using March7thHoney.Database.Account;
 using March7thHoney.GameServer.Game.Player;
 using March7thHoney.GameServer.Server.ClientLua;
 using March7thHoney.GameServer.Server.Packet;
@@ -131,11 +132,23 @@ public class Connection : March7thHoneyConnection
         }
     }
 
+    private readonly long _openedAt = Extensions.GetUnixSec();
+
+    private bool BindingExpired(int uid)
+    {
+        var deadline = LegacyEmailBinding.Deadline;
+        if (deadline == 0 || Extensions.GetUnixSec() < deadline) return false;
+        var config = ConfigManager.Config.ServerOption.ServerConfig;
+        // Split game nodes reauthenticate pre-deadline sessions against their authoritative dispatch.
+        if (!config.RunDispatch && !string.IsNullOrEmpty(config.FromDispatchBaseUrl)) return _openedAt < deadline;
+        return AccountData.GetAccountByUid(uid) is not { } account || LegacyEmailBinding.IsOverdue(account, Extensions.GetUnixSec());
+    }
+
     private async Task HandlePacket(ushort opcode, byte[] header, byte[] payload)
     {
         // Scoped to this request: everything sent while handling it echoes its packet id (see PacketHead).
         PacketHead.RequestPacketId.Value = PacketHead.ReadPacketId(header);
-        if (Player != null && DatabaseHelper.IsUidDeleted(Player.Uid))
+        if (Player != null && (DatabaseHelper.IsUidDeleted(Player.Uid) || BindingExpired(Player.Uid)))
         {
             Stop();
             return;

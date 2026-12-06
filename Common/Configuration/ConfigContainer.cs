@@ -229,13 +229,18 @@ public class AuthOption
     public bool EnableRegistration { get; set; } = true;
     public string RegistrationPageIcon { get; set; } = "M7";
     public bool SendVerificationEmailOnRegister { get; set; } = true;
+    public bool RequireEmailCodeForRegistration { get; set; } = true;
     public bool RequireVerifiedEmailForLogin { get; set; } = false;
+    // Fixed UTC Unix seconds set when the binding entry opens, never reset on boot.
+    public long LegacyEmailBindingStartsAt { get; set; }
+    public string LegacyEmailBindingUrl { get; set; } = "";
     public string EmailVerificationRequiredMessage { get; set; } =
         "Email verification required. Please check your inbox and verify your account before entering the server.";
     public int EmailVerificationTokenExpireMinutes { get; set; } = 1440;
     public int PasswordResetTokenExpireMinutes { get; set; } = 60;
     public EmailOption Email { get; set; } = new();
     public AntiAbuseOption AntiAbuse { get; set; } = new();
+    public RiskControlOption RiskControl { get; set; } = new();
 
     // When public registration is off, the built-in register page redirects here (e.g. the website
     // that provisions accounts through WebAccountApi). Empty keeps the "registration closed" page.
@@ -278,6 +283,24 @@ public class AntiAbuseOption
     public int EmailRateLimitMaxRequests { get; set; } = 3;
     public int EmailRateLimitWindowSeconds { get; set; } = 3600;
     public int EmailRateLimitBlockSeconds { get; set; } = 900;
+}
+
+/// <summary>
+///     Suspicion scoring and automated anti-reseller enforcement across registration bursts, shared devices and
+///     batch-farming behavior. Loopback addresses are ignored for IP clustering so local deployments are unaffected.
+/// </summary>
+public class RiskControlOption
+{
+    public bool Enabled { get; set; } = true;
+    public bool AutoRestrictBatchCommands { get; set; } = true;
+    public int RestrictBatchScore { get; set; } = 65;
+    public bool AutoBanEnabled { get; set; }
+    public int AutoBanScore { get; set; } = 85;
+    public string AutoBanDuration { get; set; } = "7d";
+    public bool AutoBlockDeviceOnCritical { get; set; } = false;
+    public int DeviceSharedThreshold { get; set; } = 3;
+    public int IpBurstWindowMinutes { get; set; } = 60;
+    public int IpBurstThreshold { get; set; } = 3;
 }
 
 public class EmailOption

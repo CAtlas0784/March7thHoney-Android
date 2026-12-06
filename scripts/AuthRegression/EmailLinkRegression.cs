@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using March7thHoney.Database.Account;
 using March7thHoney.Util;
 using MimeKit;
@@ -17,6 +19,8 @@ internal static class EmailLinkRegression
         var auth = ConfigManager.Config.ServerOption.Auth;
         var email = auth.Email;
         var emailRateLimit = auth.AntiAbuse.EmailRateLimitEnabled;
+        var requireCode = auth.RequireEmailCodeForRegistration;
+        var autoCreateUser = ConfigManager.Config.ServerOption.AutoCreateUser;
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         using var stop = new CancellationTokenSource();
@@ -64,6 +68,87 @@ internal static class EmailLinkRegression
                 (message.TextBody ?? "").Contains(expected, StringComparison.Ordinal) &&
                 (message.HtmlBody ?? "").Contains(expected.Replace("&", "&amp;"), StringComparison.Ordinal) &&
                 !(message.TextBody + message.HtmlBody).Contains("evil.example", StringComparison.OrdinalIgnoreCase));
+
+            auth.RequireEmailCodeForRegistration = true;
+            const string address = "registration-mailbox@example.test";
+            async Task<JsonElement> Post(string path, object payload)
+            {
+                using var response = await client.PostAsJsonAsync(path, payload);
+                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                return doc.RootElement.Clone();
+            }
+            Task<JsonElement> Register(string mailbox, string challenge, string code) => Post("/account/register", new
+            {
+                username = "verified-new-player", email = mailbox, password, device_id = "email-registration-fixture",
+                email_challenge = challenge, email_code = code
+            });
+            static bool Ok(JsonElement result) => result.GetProperty("retcode").GetInt32() == 0;
+            check("missing email proof creates no account", !Ok(await Register(address, "", "")) &&
+                AccountData.GetAccountByUserName("verified-new-player") == null);
+            check("client-supplied verified flags are not email proof", !Ok(await Post(
+                "/account/ma-passport/api/webRegisterByPassword", new
+                {
+                    username = "unproven-player", email = "unproven@example.test", password,
+                    device_id = "unproven-device", email_verified = true
+                })) && AccountData.GetAccountByUserName("unproven-player") == null);
+            var reply = await Post("/account/register/email-code", new { email = address });
+            var id = reply.GetProperty("data").GetString()!;
+            MimeMessage codeMail;
+            lock (received) codeMail = received.Last();
+            var code = Regex.Match(codeMail.TextBody ?? "", @"(?<!\d)\d{8}(?!\d)").Value;
+            check("registration code reaches only the test mailbox, not the HTTP response",
+                Ok(reply) && codeMail.To.Mailboxes.Single().Address == address && code.Length == 8 &&
+                !reply.ToString().Contains(code, StringComparison.Ordinal));
+            var wrong = code == "00000000" ? "00000001" : "00000000";
+            check("wrong code and changed mailbox cannot create a UID",
+                !Ok(await Register(address, id, wrong)) && !Ok(await Register("other-mailbox@example.test", id, code)) &&
+                AccountData.GetAccountByUserName("verified-new-player") == null);
+            var attempts = await Task.WhenAll(Register(address, id, code), Register(address, id, code));
+            var newAccount = AccountData.GetAccountByEmail(address);
+            check("concurrent redemption creates one verified account", attempts.Count(Ok) == 1 &&
+                newAccount is { IsEmailVerified: true, EmailVerifiedAt: > 0 } && newAccount.CanLogin());
+            ConfigManager.Config.ServerOption.AutoCreateUser = true;
+            check("game auto-create cannot register an unverified address",
+                !Ok(await Post("/hkrpg_global/mdk/shield/api/login", new
+                {
+                    account = "code-policy-auto-user", password, device_id = "auto-code-policy", is_crypto = false
+                })) && AccountData.GetAccountByUserName("code-policy-auto-user") == null);
+            var original = AccountHelper.CreateAccount("DirectBind", "legacy@autocreate.local", password, 0, null);
+            var peer = AccountHelper.CreateAccount("DirectPeer", "peer@autocreate.local", password, 0, null);
+            using var player = new HttpClient { BaseAddress = client.BaseAddress };
+            player.DefaultRequestHeaders.Add("Origin", client.BaseAddress!.GetLeftPart(UriPartial.Authority));
+            player.DefaultRequestHeaders.Add("X-M7-Console", "browser");
+            async Task<JsonElement> Browser(string path, object body)
+            {
+                using var response = await player.PostAsJsonAsync(path, body);
+                using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                return json.RootElement.Clone();
+            }
+            const string target = "optional@example.test";
+            await Browser("/player/login", new { identifier = original.Username, password });
+            var issued = await Browser("/player/email/code", new { email = target });
+            var challenge = issued.GetProperty("data").GetString()!;
+            string digits;
+            lock (received) digits = Regex.Match(received.Last().TextBody ?? "", @"(?<!\d)\d{8}(?!\d)").Value;
+            check("console issues mailbox proof without creating or changing an account",
+                Ok(issued) && digits.Length == 8 && !issued.ToString().Contains(digits) && !original.IsEmailVerified);
+            Task<JsonElement> Bind(string mail, string pass, string otp) => Browser("/player/email/bind",
+                new { email = mail, password = pass, challenge, code = otp });
+            await Browser("/player/login", new { identifier = peer.Username, password });
+            check("one UID cannot redeem another UID's console proof", !Ok(await Bind(target, password, digits)) && !peer.IsEmailVerified);
+            await Browser("/player/login", new { identifier = original.Username, password });
+            check("direct bind rejects wrong password, changed mailbox and registration use",
+                !Ok(await Bind(target, "wrong", digits)) && !Ok(await Bind("other@example.test", password, digits)) &&
+                !Ok(await Register(target, challenge, digits)) && !original.IsEmailVerified);
+            check("console verifies existing UID without any website owner or deadline",
+                Ok(await Bind(target, password, digits)) && original.WebsiteBindingOwner == null &&
+                original.IsEmailVerified && AccountData.GetAccountByEmail(target)?.Uid == original.Uid && original.VerifyPassword(password));
+            check("verified mailbox cannot be replaced or proof replayed", !Ok(await Bind(target, password, digits)) &&
+                !Ok(await Browser("/player/email/code", new { email = "replace@example.test" })));
+            email.Enabled = false;
+            check("unavailable SMTP does not create a UID or return usable registration proof",
+                !Ok(await Post("/account/register/email-code", new { email = "mailer-off@example.test" })) &&
+                AccountData.GetAccountByEmail("mailer-off@example.test") == null);
         }
         finally
         {
@@ -71,6 +156,8 @@ internal static class EmailLinkRegression
             email.PublicBaseUrl = "";
             email.Smtp.Host = "";
             auth.AntiAbuse.EmailRateLimitEnabled = emailRateLimit;
+            auth.RequireEmailCodeForRegistration = requireCode;
+            ConfigManager.Config.ServerOption.AutoCreateUser = autoCreateUser;
             stop.Cancel();
             listener.Stop();
             try { await smtp; } catch (Exception e) when (e is OperationCanceledException or SocketException or ObjectDisposedException) { }

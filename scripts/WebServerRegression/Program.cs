@@ -69,13 +69,27 @@ var connections = (SortedList<long, March7thHoneyConnection>)typeof(March7thHone
     .GetField("Connections", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
 
 var serve = args.Contains("--serve");
-await using var app = WebProgram.BuildWebApp([], 0, serve ? "http://127.0.0.1:21000" : "http://127.0.0.1:0");
+await using var app = WebProgram.BuildWebApp([], 0, serve && !args.Contains("--ephemeral-port") ? "http://127.0.0.1:21000" : "http://127.0.0.1:0");
 await app.StartAsync();
 var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
 if (serve)
 {
     // Pretend the fixture player is in-game so the console can actually run commands.
     connections.Add(2, new TestConnection(fixtureUid));
+    // Synthetic observations make the relationship graph inspectable in the isolated browser fixture.
+    var now = Extensions.GetUnixSec();
+    for (var i = 0; i < 15; i++)
+    {
+        var name = $"sample{i + 1:00}";
+        var member = AccountHelper.CreateAccount(name, $"{name}@example.invalid", fixturePassword, 10101 + i, null);
+        member.CreatedAt = now - 900 + i;
+        member.KnownDeviceIds = [i < 9 ? "fixture-workstation-A" : "fixture-workstation-B"];
+        member.RegistrationIp = i < 5 ? "192.0.2.18" : "192.0.2.81";
+        member.KnownIpAddresses = [member.RegistrationIp];
+        DatabaseHelper.SaveDatabaseType(member);
+        if (i < 12) AccountRiskHelper.TryAuthorizeAndRecordCommand(member.Uid, "giveall", [], out _);
+        if (i == 14) AccountRiskHelper.SetManualState(member, AccountRiskData.StateWatched, "fixture review");
+    }
     Console.WriteLine($"UI fixture: {address}/admin/index.html (key: local-web-regression-only)");
     Console.WriteLine($"UI fixture: {address}/player/index.html (uid: {fixtureUid}, password: {fixturePassword})");
     await app.WaitForShutdownAsync();
@@ -116,6 +130,8 @@ foreach (var path in new[]
 using (var response = await client.GetAsync("/rpgsimulator/0/not-a-build-ref.json"))
     Check("RogueTourn BuildRef prefix is not a wildcard", response.StatusCode == HttpStatusCode.NotFound);
 
+await RemoteHotfixChecks.Run(client, scratch, Check);
+
 using (var unauthorized = await client.GetAsync("/admin/api/maintenance"))
     Check("maintenance requires authentication", unauthorized.StatusCode == HttpStatusCode.Unauthorized);
 using (var unauthorized = await client.PostAsJsonAsync("/admin/api/commands", new { command = "/help" }))
@@ -128,6 +144,11 @@ using (var response = await client.PostAsJsonAsync("/admin/api/login", new { adm
     using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
     adminToken = json.RootElement.GetProperty("data").GetProperty("token").GetString() ?? "";
     client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+}
+foreach (var path in new[] { "/admin/api/gridfight/catalog", $"/admin/api/gridfight/{fixtureUid}" })
+{
+    using var removed = await client.GetAsync(path);
+    Check($"retired Currency War admin endpoint {path}", removed.StatusCode == HttpStatusCode.NotFound);
 }
 await AdminAuthChecks.RunWithToken(address, adminToken, Check);
 
@@ -143,6 +164,26 @@ Check("help without a target", (await Execute("/help")).Contains("/help"));
 Check("mail usage without a target", await Execute("/mail") == I18NManager.Translate("Game.Command.Mail.Usage").TrimEnd());
 Check("player command still requires a target", await Execute("/give 1") == I18NManager.Translate("Game.Command.Notice.PlayerNotFound").TrimEnd());
 Check("unknown command reports command error", await Execute("/no-such-command") == I18NManager.Translate("Game.Command.Notice.CommandNotFound").TrimEnd());
+
+using (var catRes = await client.GetAsync("/admin/api/commands/catalog"))
+using (var catJson = JsonDocument.Parse(await catRes.Content.ReadAsStringAsync()))
+{
+    var cmds = catJson.RootElement.GetProperty("data").GetProperty("commands").EnumerateArray().ToList();
+    var giveEntry = cmds.Single(c => c.GetProperty("name").GetString() == "give");
+    Check("admin command catalog exposes structured categories and Handbook-linked parameter signatures",
+        !string.IsNullOrEmpty(giveEntry.GetProperty("category").GetString()) &&
+        giveEntry.GetProperty("signatures").GetArrayLength() >= 1 &&
+        giveEntry.GetProperty("signatures")[0].GetProperty("parameters")[0].GetProperty("handbook_section").GetString() == "Item");
+}
+
+using (var hbRes = await client.GetAsync("/admin/api/handbook/catalog?section=Item&limit=10"))
+using (var hbJson = JsonDocument.Parse(await hbRes.Content.ReadAsStringAsync()))
+{
+    Check("admin Handbook catalog serves section metadata even without local resource files",
+        hbRes.IsSuccessStatusCode &&
+        hbJson.RootElement.GetProperty("retcode").GetInt32() == 0 &&
+        hbJson.RootElement.GetProperty("data").GetProperty("sections").GetArrayLength() >= 10);
+}
 
 // Install a probe into the actual dispatcher so target and async behavior can be observed without gameplay writes.
 var probeInfo = new CommandInfoAttribute("regression-probe", "probe", "probe");
@@ -268,6 +309,42 @@ var offlineInfo = MuipManager.GetPlayerInformation(infoSession.SessionId, offlin
 Check("MUIP player info reports an offline player", offlineInfo is { Code: 0, Data.PlayerStatus: PlayerStatusEnum.Offline });
 MuipManager.Sessions.TryRemove(infoSession.SessionId, out _);
 
+const int gmOfflineTestUid = 10088;
+DatabaseHelper.Instance?.GetInstanceOrCreateNew<PlayerData>(gmOfflineTestUid);
+AccountHelper.CreateAccount("offline-gm-target", "offline-gm@example.invalid", fixturePassword, gmOfflineTestUid, null);
+using (var gmValues = await client.PostAsJsonAsync($"/admin/api/players/{gmOfflineTestUid}/gm",
+           new { action = "set_values", level = 65, world_level = 5, hcoin = 32000, scoin = 900000 }))
+using (var gmAvatar = await client.PostAsJsonAsync($"/admin/api/players/{gmOfflineTestUid}/gm",
+           new { action = "unlock_avatar", avatar_id = 1001, auto_max = true }))
+using (var gmItem = await client.PostAsJsonAsync($"/admin/api/players/{gmOfflineTestUid}/gm",
+           new { action = "grant_item", item_id = 102, count = 50 }))
+using (var gmUnstuck = await client.PostAsJsonAsync($"/admin/api/players/{gmOfflineTestUid}/gm",
+           new { action = "unstuck" }))
+using (var detailRes = await client.GetAsync($"/admin/api/players/{gmOfflineTestUid}"))
+using (var detailJson = JsonDocument.Parse(await detailRes.Content.ReadAsStringAsync()))
+{
+    var pd = detailJson.RootElement.GetProperty("data");
+    Check("admin GM workshop mutates offline player values, avatars, inventory and unstuck position directly",
+        gmValues.IsSuccessStatusCode && gmAvatar.IsSuccessStatusCode && gmItem.IsSuccessStatusCode && gmUnstuck.IsSuccessStatusCode &&
+        pd.GetProperty("level").GetInt32() == 65 &&
+        pd.GetProperty("world_level").GetInt32() == 5 &&
+        pd.GetProperty("hcoin").GetInt32() == 32000 &&
+        pd.GetProperty("plane_id").GetInt32() == 20001 &&
+        pd.GetProperty("avatars").EnumerateArray().Any(a => a.GetProperty("id").GetInt32() == 1001 && a.GetProperty("level").GetInt32() == 80 && a.GetProperty("rank").GetInt32() == 6) &&
+        pd.GetProperty("material_items").EnumerateArray().Any(m => m.GetProperty("item_id").GetInt32() == 102 && m.GetProperty("count").GetInt32() == 50));
+}
+
+using (var batchMacro = await client.PostAsJsonAsync("/admin/api/commands/batch",
+           new { commands = new[] { "/regression-probe", "/help" }, all_online = true }))
+using (var batchJson = JsonDocument.Parse(await batchMacro.Content.ReadAsStringAsync()))
+{
+    var bData = batchJson.RootElement.GetProperty("data");
+    Check("admin batch command endpoint executes multi-line macros across all online players",
+        batchMacro.IsSuccessStatusCode &&
+        bData.GetProperty("total").GetInt32() == 2 &&
+        bData.GetProperty("succeeded").GetInt32() == 2);
+}
+
 // --- player self-service console (/player) ------------------------------------------------------------
 // A separate client: the admin bearer on `client` must never stand in for a console session.
 using var consoleClient = new HttpClient { BaseAddress = new Uri(address), Timeout = TimeSpan.FromSeconds(60) };
@@ -284,6 +361,15 @@ using (var denied = await ConsolePost("/player/catalog", new { }))
     Check("console catalog requires credentials", denied.RootElement.GetProperty("retcode").GetInt32() != 0);
 using (var denied = await ConsolePost("/player/login", new { username = fixtureUid, password = "wrong" }))
     Check("console login rejects a wrong password", denied.RootElement.GetProperty("retcode").GetInt32() != 0);
+
+foreach (var identifier in new[] { "fixture", " FIXTURE@EXAMPLE.INVALID " })
+{
+    using var signedIn = await ConsolePost("/player/login", new { identifier, password = fixturePassword });
+    Check("console resolves the game login identifier to the existing UID",
+        signedIn.RootElement.TryGetProperty("data", out var result) &&
+        result.GetProperty("player").GetProperty("uid").GetInt32() == fixtureUid);
+}
+await PlayerBrowserChecks.Run(new Uri(address), fixtureUid, fixturePassword, Check);
 
 string consoleToken;
 using (var login = await ConsolePost("/player/login", new { username = fixtureUid, password = fixturePassword }))
@@ -370,6 +456,7 @@ using (var page = await consoleClient.GetAsync("/player/index.html"))
     var body = await page.Content.ReadAsStringAsync();
     Check("console page renders", page.IsSuccessStatusCode && body.Contains("M7_CONSOLE_I18N"));
 }
+await PlayerConsoleFeatureChecks.Run(address, fixtureUid, consoleToken, Check);
 
 manager.Target = null;
 connections.Clear();

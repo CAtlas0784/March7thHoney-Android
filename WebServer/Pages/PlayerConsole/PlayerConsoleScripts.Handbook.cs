@@ -10,6 +10,7 @@ public static partial class PlayerConsoleScripts
 
       registerView({
         id: "handbook",
+        hidden: true,
         async load() {
           await handbook.loadLanguages();
           if (!handbookState.lang || !handbook.languages.includes(handbookState.lang)) {
@@ -139,8 +140,24 @@ public static partial class PlayerConsoleScripts
           </div>`);
 
         on(host, "[data-hb-copy]", "click", event => copyText(event.currentTarget.dataset.hbCopy));
-        on(host, "[data-hb-give]", "click", event => sendToConsole(`/give ${event.currentTarget.dataset.hbGive} x1`));
-        on(host, "[data-hb-avatar]", "click", event => sendToConsole(`/avatar get ${event.currentTarget.dataset.hbAvatar}`));
+        on(host, "[data-hb-give]", "click", async event => {
+          const id = event.currentTarget.dataset.hbGive;
+          if (state.player?.online) {
+            const r = await execute(`/give ${id} x1`, event.currentTarget);
+            if (r) toast(r.output || t("common.done"), "good");
+          } else {
+            sendToConsole(`/give ${id} x1`);
+          }
+        });
+        on(host, "[data-hb-avatar]", "click", async event => {
+          const id = event.currentTarget.dataset.hbAvatar;
+          if (state.player?.online) {
+            const r = await execute(`/avatar get ${id}`, event.currentTarget);
+            if (r) toast(r.output || t("common.done"), "good");
+          } else {
+            sendToConsole(`/avatar get ${id}`);
+          }
+        });
       }
 
 """;

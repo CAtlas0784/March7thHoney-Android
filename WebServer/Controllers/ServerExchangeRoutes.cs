@@ -62,7 +62,7 @@ public static class ServerExchangeRoutes
                 if (!account.CanLogin())
                 {
                     account.ClearLoginTokens();
-                    return Results.Text(ConfigManager.Config.ServerOption.Auth.EmailVerificationRequiredMessage,
+                    return Results.Text(LegacyEmailBinding.DenialMessage(account),
                         "text/plain", null, 403);
                 }
 

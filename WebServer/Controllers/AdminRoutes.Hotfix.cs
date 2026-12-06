@@ -1,6 +1,7 @@
 using March7thHoney.Configuration;
 using March7thHoney.Enums;
 using March7thHoney.Util;
+using March7thHoney.WebServer.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -69,6 +70,7 @@ public static partial class AdminRoutes
             }
 
             ConfigManager.ReplaceHotfixData(versions, urls);
+            RemoteHotfixFetcher.Default.NotifyLocalHotfixUpdated(versions);
         }
 
         if (request.send_hotfix.HasValue || request.fetch_remote.HasValue)
@@ -76,7 +78,11 @@ public static partial class AdminRoutes
             if (request.send_hotfix.HasValue)
                 ConfigManager.Config.HttpServer.SendHotfix = request.send_hotfix.Value;
             if (request.fetch_remote.HasValue)
+            {
                 ConfigManager.Config.HttpServer.UseFetchRemoteHotfix = request.fetch_remote.Value;
+                if (request.fetch_remote.Value)
+                    RemoteHotfixFetcher.Default.ClearBackoff();
+            }
             ConfigManager.SaveConfig();
         }
 

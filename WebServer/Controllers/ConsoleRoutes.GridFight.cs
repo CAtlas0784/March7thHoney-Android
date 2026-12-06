@@ -2,38 +2,37 @@ using March7thHoney.Data;
 using March7thHoney.GameServer.Game.GridFight;
 using March7thHoney.GameServer.Server;
 using March7thHoney.Util;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using Newtonsoft.Json;
 
 namespace March7thHoney.WebServer.Controllers;
 
-/// <summary>
-///     Currency War (GridFight) panel. Both endpoints are read-only; the page changes a run through the existing
-///     command endpoint with /grid subcommands, so every edit takes the same reward/sync path as the in-game
-///     command and is logged like any other admin command.
-/// </summary>
-public static partial class AdminRoutes
+public static partial class ConsoleRoutes
 {
-    private static readonly Logger GridFightLogger = new("AdminGridFight");
     private static GridFightNameTable? _gridFightNames;
 
-    private static void MapGridFightRoutes(IEndpointRouteBuilder api)
+    private static async Task<IResult> ReadGridFight(HttpContext ctx, bool catalog)
     {
-        api.MapGet("/gridfight/catalog", GetGridFightCatalog);
-        api.MapGet("/gridfight/{uid:int}", GetGridFightStatus);
+        ctx.Response.Headers.CacheControl = "no-store";
+        if (RejectCrossOriginBrowser(ctx, out var originErr)) return originErr;
+        var body = await ReadBodyAsync(ctx.Request);
+        if (!TryAuthenticate(ctx, body, out var account, out _, out var authErr)) return authErr;
+        return catalog
+            ? Results.Json(new ConsoleEnvelope<GridFightCatalogData>(0, "OK", GetGridFightCatalog()))
+            : Results.Json(new ConsoleEnvelope<GridFightStatusData>(0, "OK", GetGridFightStatus(account.Uid)));
     }
 
-    private static IResult GetGridFightStatus(int uid)
+    internal static GridFightRunData? TrySnapshotGridFightRun(int uid) => GetGridFightStatus(uid).run;
+
+    private static GridFightStatusData GetGridFightStatus(int uid)
     {
         var player = Listener.GetActiveConnection(uid)?.Player;
         if (player == null)
-            return Success(new GridFightStatusData(uid, false, "", null));
+            return new GridFightStatusData(uid, false, "", null);
 
         var nickname = player.Data?.Name ?? "";
         if (player.GridFightManager?.Session is not { } session)
-            return Success(new GridFightStatusData(uid, true, nickname, null));
+            return new GridFightStatusData(uid, true, nickname, null);
 
         // The game thread mutates the session while this request reads it; a list changed mid-copy throws, so take
         // the snapshot again rather than returning a torn view.
@@ -41,11 +40,11 @@ public static partial class AdminRoutes
         {
             try
             {
-                return Success(new GridFightStatusData(uid, true, nickname, SnapshotRun(session)));
+                return new GridFightStatusData(uid, true, nickname, SnapshotRun(session));
             }
             catch (InvalidOperationException ex) when (attempt < 5)
             {
-                GridFightLogger.Debug($"Snapshot of uid {uid} raced the game thread (attempt {attempt}): {ex.Message}");
+                Logger.Debug($"Snapshot of uid {uid} raced the game thread (attempt {attempt}): {ex.Message}");
             }
         }
     }
@@ -86,7 +85,7 @@ public static partial class AdminRoutes
             roles, traits, equipments, consumables);
     }
 
-    private static IResult GetGridFightCatalog()
+    private static GridFightCatalogData GetGridFightCatalog()
     {
         var season = GridFightSeasonScope.CurrentSeason;
         var roles = GameData.GridFightRoleBasicInfoData.Values
@@ -110,7 +109,7 @@ public static partial class AdminRoutes
             .ToList();
         var consumables = GameData.GridFightConsumablesData.Keys.Order().ToList();
 
-        return Success(new GridFightCatalogData(season, roles, augments, traits, equipments, consumables, LoadGridFightNames()));
+        return new GridFightCatalogData(season, roles, augments, traits, equipments, consumables, LoadGridFightNames());
     }
 
     /// <summary>
@@ -129,7 +128,7 @@ public static partial class AdminRoutes
         }
         catch (Exception ex)
         {
-            GridFightLogger.Debug($"Failed to read {path}: {ex.Message}");
+            Logger.Debug($"Failed to read {path}: {ex.Message}");
         }
 
         return _gridFightNames = empty;

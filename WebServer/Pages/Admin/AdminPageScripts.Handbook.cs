@@ -7,31 +7,35 @@ public static partial class AdminPageScripts
         return """
       // ============================================================ handbook
       const handbookState = {
-        lang: "",
-        section: "",
+        section: "Avatar",
         query: "",
-        error: "",
-        limit: 300
+        targetUid: "",
+        catalog: null,
+        accounts: [],
+        error: ""
       };
 
       registerModule({
         id: "handbook",
         icon: ICONS.handbook,
         async load({ params }) {
-          await handbook.loadLanguages();
-          if (!handbookState.lang || !handbook.languages.includes(handbookState.lang)) handbookState.lang = handbook.defaultLang() || "";
           if (params.section) handbookState.section = params.section;
-          if (params.q) handbookState.query = params.q;
+          if (params.q !== undefined) handbookState.query = params.q;
+          if (params.uid) handbookState.targetUid = String(params.uid);
           handbookState.error = "";
-          if (handbookState.lang) {
-            try {
-              const book = await handbook.load(handbookState.lang);
-              if (!handbookState.section || !book.sections[handbookState.section]) {
-                handbookState.section = book.sections.Item ? "Item" : (book.order[0] || "");
-              }
-            } catch (error) {
-              handbookState.error = errorMessage(error);
+          try {
+            const [cat, accData] = await Promise.all([
+              api("/admin/api/handbook/catalog", { query: { section: handbookState.section, q: handbookState.query, limit: 250 } }),
+              accountsState.loaded ? Promise.resolve({ accounts: accountsState.list }) : api("/admin/api/accounts")
+            ]);
+            handbookState.catalog = cat;
+            handbookState.accounts = accData.accounts || [];
+            if (!handbookState.targetUid && handbookState.accounts.length) {
+              const firstOnline = handbookState.accounts.find(a => a.online) || handbookState.accounts[0];
+              handbookState.targetUid = String(firstOnline.uid);
             }
+          } catch (error) {
+            handbookState.error = errorMessage(error);
           }
         },
         render(root) {
@@ -40,19 +44,31 @@ public static partial class AdminPageScripts
       });
 
       function renderHandbook(root) {
-        const languages = handbook.languages || [];
-        const book = handbookState.lang ? handbook.cache[handbookState.lang] : null;
+        const cat = handbookState.catalog;
+        const sections = cat?.sections || [];
 
         root.innerHTML = String(html`
           <section class="panel">
-            <div class="toolbar wrap">
-              <select id="hb-lang" aria-label="${t("handbook.language")}" ${languages.length ? "" : "disabled"}>
-                ${languages.length ? languages.map(lang => option(lang, lang, handbookState.lang)) : option("", t("handbook.unavailable"), "")}
+            <div class="panel-head">
+              <div>
+                <h3>全量游戏资源图鉴与一键投递台</h3>
+                <span class="muted small">支持 Handbook 多语言文件与服务端内存资源表双源解析 · 在线与离线账号均可一键发放养成</span>
+              </div>
+              <div class="row">
+                <label class="row small">
+                  <span class="muted">投递目标 UID：</span>
+                  <select id="hb-target-select" class="inline-select">
+                    ${handbookState.accounts.map(a => option(a.uid, `${a.username} (UID ${a.uid}${a.online ? " · 在线" : " · 离线"})`, handbookState.targetUid))}
+                  </select>
+                  <input id="hb-target-uid" type="number" min="1" style="width:96px" value="${handbookState.targetUid}" placeholder="UID">
+                </label>
+              </div>
+            </div>
+            <div class="toolbar">
+              <select id="hb-section" aria-label="${t("handbook.section")}">
+                ${sections.map(s => option(s.id, `${s.title} (${fmt.number(s.count)})`, handbookState.section))}
               </select>
-              <select id="hb-section" aria-label="${t("handbook.section")}" ${book ? "" : "disabled"}>
-                ${(book?.order || []).map(section => option(section, hasTranslation(`handbook.section.${section}`) ? t(`handbook.section.${section}`) : (book.sections[section]?.title || section), handbookState.section))}
-              </select>
-              <input id="hb-search" type="search" placeholder="${t("handbook.search_placeholder")}" value="${handbookState.query}" ${book ? "" : "disabled"}>
+              <input id="hb-search" type="search" placeholder="输入中文/英文名称、ID 或标签实时检索…" value="${handbookState.query}">
               <span class="muted small" id="hb-meta"></span>
             </div>
             <div id="hb-results"></div>
@@ -60,25 +76,35 @@ public static partial class AdminPageScripts
 
         renderHandbookResults();
 
-        $("#hb-lang").addEventListener("change", async event => {
-          handbookState.lang = event.currentTarget.value;
-          handbookState.error = "";
-          $("#hb-results").innerHTML = String(loadingState(t("handbook.loading")));
+        const syncUid = val => {
+          handbookState.targetUid = String(val || "").trim();
+          const sel = $("#hb-target-select", root);
+          const inp = $("#hb-target-uid", root);
+          if (inp && inp.value !== handbookState.targetUid) inp.value = handbookState.targetUid;
+          if (sel) sel.value = handbookState.accounts.some(a => String(a.uid) === handbookState.targetUid) ? handbookState.targetUid : "";
+        };
+        $("#hb-target-select", root)?.addEventListener("change", ev => syncUid(ev.currentTarget.value));
+        $("#hb-target-uid", root)?.addEventListener("input", ev => syncUid(ev.currentTarget.value));
+
+        const fetchEntries = async () => {
           try {
-            const loaded = await handbook.load(handbookState.lang);
-            if (!loaded.sections[handbookState.section]) handbookState.section = loaded.order[0] || "";
+            handbookState.catalog = await api("/admin/api/handbook/catalog", {
+              query: { section: handbookState.section, q: handbookState.query, limit: 250 }
+            });
+            handbookState.error = "";
           } catch (error) {
             handbookState.error = errorMessage(error);
           }
-          renderHandbook(root);
-        });
-        $("#hb-section").addEventListener("change", event => {
-          handbookState.section = event.currentTarget.value;
           renderHandbookResults();
+        };
+
+        $("#hb-section", root).addEventListener("change", ev => {
+          handbookState.section = ev.currentTarget.value;
+          fetchEntries();
         });
-        $("#hb-search").addEventListener("input", debounce(event => {
-          handbookState.query = event.target.value;
-          renderHandbookResults();
+        $("#hb-search", root).addEventListener("input", debounce(ev => {
+          handbookState.query = ev.target.value;
+          fetchEntries();
         }, 150));
       }
 
@@ -90,56 +116,115 @@ public static partial class AdminPageScripts
           host.innerHTML = String(html`<div class="empty bad">${handbookState.error}</div>`);
           return;
         }
-        const book = handbookState.lang ? handbook.cache[handbookState.lang] : null;
-        if (!book) {
-          host.innerHTML = String(emptyState(t("handbook.unavailable")));
-          if (meta) meta.textContent = "";
-          return;
-        }
-        const section = book.sections[handbookState.section];
-        if (!section) {
+
+        const cat = handbookState.catalog;
+        const entries = cat?.entries || [];
+        if (meta) meta.textContent = cat ? `显示 ${entries.length} / 匹配 ${fmt.number(cat.total)} 条（数据源：${cat.language}）` : "";
+        if (!entries.length) {
           host.innerHTML = String(emptyState(t("common.no_results")));
           return;
         }
-        const query = handbookState.query.trim().toLowerCase();
-        if (!section.entries.length) {
-          const text = section.lines.filter(line => !query || line.toLowerCase().includes(query)).join("\n");
-          host.innerHTML = String(html`<pre class="handbook-text">${text || t("common.no_results")}</pre>`);
-          if (meta) meta.textContent = t("handbook.lines", { count: fmt.number(section.lines.length) });
-          return;
-        }
-        const matches = query
-          ? section.entries.filter(entry => String(entry.id).startsWith(query) || entry.text.toLowerCase().includes(query))
-          : section.entries;
-        const shown = matches.slice(0, handbookState.limit);
-        if (meta) meta.textContent = t("handbook.meta", { shown: fmt.number(shown.length), matches: fmt.number(matches.length), total: fmt.number(section.entries.length) });
-        if (!shown.length) {
-          host.innerHTML = String(emptyState(t("common.no_results")));
-          return;
-        }
+
+        const sec = handbookState.section;
         host.innerHTML = String(html`
           <div class="table-wrap">
             <table>
-              <thead><tr><th class="w-lg">ID</th><th>${t("common.name")}</th><th class="w-actions"></th></tr></thead>
+              <thead><tr><th class="w-md">编号 ID</th><th>名称</th><th>附加信息</th><th class="w-actions">快捷操作</th></tr></thead>
               <tbody>
-                ${shown.map(entry => html`
+                ${entries.map(e => html`
                   <tr>
-                    <td class="mono">${entry.id}</td>
-                    <td>${entry.text}</td>
+                    <td class="mono">${e.id}</td>
+                    <td><strong>${e.name}</strong></td>
+                    <td class="muted small">${e.detail || "-"}</td>
                     <td class="row-actions">
-                      <button class="btn ghost small" type="button" data-copy="${entry.id}">${t("common.copy")}</button>
-                      ${handbookState.section === "Item" ? html`<button class="btn ghost small" type="button" data-mail-item="${entry.id}">${t("handbook.to_mail")}</button>` : ""}
+                      ${renderHandbookRowActions(sec, e)}
+                      <button class="btn ghost small" type="button" data-hb-copy="${e.id}">${t("common.copy")}</button>
                     </td>
                   </tr>`)}
               </tbody>
             </table>
           </div>`);
-        on(host, "[data-copy]", "click", event => copyText(event.currentTarget.dataset.copy));
-        on(host, "[data-mail-item]", "click", event => {
-          const id = Number(event.currentTarget.dataset.mailItem);
+
+        on(host, "[data-hb-copy]", "click", ev => copyText(ev.currentTarget.dataset.hbCopy));
+        on(host, "[data-hb-mail]", "click", ev => {
+          const id = Number(ev.currentTarget.dataset.hbMail);
           mailState.attachments.push({ item_id: id, count: 1, level: 1, rank: 0, promotion: 0, talent_level: 0 });
-          toast(t("mail.attachment_added", { name: handbook.label("Item", id) }), "good");
+          toast(`已将 #${id} 加入邮件附件草稿`, "good");
         });
+        on(host, "[data-hb-gm]", "click", async ev => {
+          const uid = Number(handbookState.targetUid);
+          if (!uid) { toast("请先在右上角选择或输入目标玩家 UID", "bad"); return; }
+          const payload = JSON.parse(ev.currentTarget.dataset.hbGm);
+          await run(ev.currentTarget, async () => {
+            const res = await api(`/admin/api/players/${uid}/gm`, { method: "POST", body: payload });
+            if (accountsState.player.uid === uid) accountsState.player = { uid: null, data: null, loading: false, error: "" };
+            return res;
+          }, res => res?.message || t("common.done"));
+        });
+        on(host, "[data-hb-workshop-relic]", "click", ev => {
+          const uid = Number(handbookState.targetUid);
+          const relicId = ev.currentTarget.dataset.hbWorkshopRelic;
+          gmWorkshopState.relicId = String(relicId);
+          if (uid) navigate("accounts", { id: uid, tab: "gm" });
+          else toast(`已选中遗器 #${relicId}，请在账号 GM 工坊中定制词条`, "good");
+        });
+        on(host, "[data-hb-cmd]", "click", ev => {
+          const uid = Number(handbookState.targetUid);
+          commandsState.text = ev.currentTarget.dataset.hbCmd;
+          if (uid) commandsState.target = String(uid);
+          navigate("commands", uid ? { target: uid } : {});
+        });
+      }
+
+      function renderHandbookRowActions(sec, e) {
+        const json = obj => JSON.stringify(obj);
+        if (sec === "Avatar") {
+          return html`
+            <button class="btn primary small" type="button" data-hb-gm="${json({ action: "unlock_avatar", avatar_id: e.id, auto_max: true })}">解锁并满配</button>
+            <button class="btn ghost small" type="button" data-hb-gm="${json({ action: "build_avatar_relics", avatar_id: e.id, auto_equip: true })}">毕业6件套</button>`;
+        }
+        if (sec === "LightCone") {
+          return html`
+            <button class="btn primary small" type="button" data-hb-gm="${json({ action: "grant_item", item_id: e.id, count: 1, level: 80, rank: 5 })}">发满叠满级</button>
+            <button class="btn ghost small" type="button" data-hb-mail="${e.id}">${t("handbook.to_mail")}</button>`;
+        }
+        if (sec === "Relic") {
+          return html`
+            <button class="btn primary small" type="button" data-hb-workshop-relic="${e.id}">定制词条</button>
+            <button class="btn ghost small" type="button" data-hb-gm="${json({ action: "craft_relic", item_id: e.id, level: 15, count: 1 })}">随机+15</button>`;
+        }
+        if (sec === "Item") {
+          return html`
+            <button class="btn primary small" type="button" data-hb-gm="${json({ action: "grant_item", item_id: e.id, count: 100 })}">发 ×100</button>
+            <button class="btn ghost small" type="button" data-hb-mail="${e.id}">${t("handbook.to_mail")}</button>`;
+        }
+        if (sec === "MainMission") {
+          return html`
+            <button class="btn primary small" type="button" data-hb-gm="${json({ action: "run_command", command: `/mission start ${e.id}` })}">跳至此章</button>
+            <button class="btn ghost small" type="button" data-hb-gm="${json({ action: "run_command", command: `/mission finishmain ${e.id}` })}">直接完成</button>`;
+        }
+        if (sec === "SubMission") {
+          return html`<button class="btn primary small" type="button" data-hb-gm="${json({ action: "run_command", command: `/mission finish ${e.id}` })}">完成子任务</button>`;
+        }
+        if (sec === "SceneEntrance") {
+          return html`<button class="btn primary small" type="button" data-hb-gm="${json({ action: "run_command", command: `/scene change ${e.id}` })}">传送入口</button>`;
+        }
+        if (sec === "StageId") {
+          return html`<button class="btn ghost small" type="button" data-hb-cmd="/debug specific ${e.id}">进战斗</button>`;
+        }
+        if (sec === "CurrencyWarRole") {
+          return html`<button class="btn primary small" type="button" data-hb-gm="${json({ action: "run_command", command: `/grid role ${e.id} 3` })}">发3星棋子</button>`;
+        }
+        if (sec === "CurrencyWarEquipment") {
+          return html`<button class="btn primary small" type="button" data-hb-gm="${json({ action: "run_command", command: `/grid equip ${e.id}` })}">发装备</button>`;
+        }
+        if (sec === "CurrencyWarConsumable") {
+          return html`<button class="btn primary small" type="button" data-hb-gm="${json({ action: "run_command", command: `/grid consumable ${e.id} 1` })}">发消耗品</button>`;
+        }
+        if (sec === "CurrencyWarOrb") {
+          return html`<button class="btn primary small" type="button" data-hb-gm="${json({ action: "run_command", command: `/grid orb ${e.id}` })}">发宝珠</button>`;
+        }
+        return html`<button class="btn ghost small" type="button" data-hb-cmd="${e.id}">填入命令台</button>`;
       }
 
 """;

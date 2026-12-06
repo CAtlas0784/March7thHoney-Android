@@ -24,7 +24,7 @@ IP 来自服务器连接或可信反向代理；成功注册和认证通过的�
 
 账号封禁只作用于指定 UID，不会因为另一个账号使用过相同设备、指纹或 IP 而扩散。需要限制某台设备或某个网络出口时，单独创建下面的设备 / IP 封锁规则。
 
-在「设备」中输入 IP 或设备 ID，填写原因以及可选时长（如 `1h`、`7d`）。留空为永久。支持 IPv4、IPv6 精确地址，IPv4 映射 IPv6 会归一化；不支持 CIDR 网段或通配符。
+在「风控 → 设备与 IP 封锁规则」中输入 IP 或设备 ID，填写原因以及可选时长（如 `1h`、`7d`）。留空为永久。支持 IPv4、IPv6 精确地址，IPv4 映射 IPv6 会归一化；不支持 CIDR 网段或通配符。
 
 规则独立存入数据库，重启及删除相关账号后仍然有效。添加规则会撤销已知匹配账号的令牌并断开其会话；注册、密码登录、令牌验证、Combo 换票和游戏入服都会检查封锁。已知设备被封锁的账号无法通过省略设备 ID 绕过检查。到期规则停止生效，管理员也可手动解除。
 
@@ -44,6 +44,10 @@ IP 封锁会影响同一公网出口的其他玩家。设备 ID 由客户端提�
 - 普通机型、设备名称、应用 ID 不再被当作唯一设备标识。
 - 数据库启动时自动补充新增字段和表，无需手工迁移。更新程序后重启生效。
 - 玩家控制台（`/player/*`、`/console/*`）、`/sr-tools` 与 `/sr-tools-export` 通过同一个共享校验器检查 UID 和密码。没有密码的账号被拒绝；处于登录限流封锁或 IP / 设备封锁中的客户端在检查密码之前即被拒绝；每次错误密码都计入登录限流；被封禁的账号被拒绝。
+- `ServerOption.Auth.RequireEmailCodeForRegistration`（默认 `true`）要求所有公开注册接口**先验证邮箱，再分配 UID**。上线前配置 `Auth.Email.Enabled` 和 SMTP。在 `/login-platform/register.html` 发送验证码，10 分钟内回到原表单填写邮件里的 8 位数字。API 先 `POST /account/register/email-code`（`email`），再向 `/account/register` 提交返回的 `email_challenge` 和邮件里的 `email_code`。验证码绑定邮箱，只能成功使用一次，最多试错 5 次，服务重启后需重发。重发间隔 1 分钟，发码始终受邮件限流配置约束。投递失败不建号；游戏自动建号不能跳过此步骤。回退旧注册策略可将此开关设为 `false`；不要因此打开全局 `RequireVerifiedEmailForLogin`，避免影响老账号。
+- 原服注册并验证成功后自动进入玩家控制台。浏览器控制台支持游戏用户名（区分大小写）、邮箱（不区分大小写）和 UID。成功登录才将本设备标识、最近 IP 与时间记入原账号记录；这些信息不能代替密码或会话。启动器网站账号和管理员会话仍然独立。
+- 控制台使用仅限 `/player` 的 HttpOnly Cookie，仅接受同源浏览器请求，非回环环境须使用 HTTPS。「在此设备保持登录」允许关闭浏览器后继续使用，但不延长原有的两小时有效期；取消勾选时使用浏览器会话 Cookie。退出、改密或服务重启后需要重新登录。打开新版控制台会清除旧版保存的密码。除在线指令外，`/player` 还提供支持离线读取的角色与存档总览（`/player/profile`）、可视化遗器定制与养成工坊（`/player/gamedata`、`/player/craft-relic`、`/player/upgrade-avatar`）、离线紧急脱卡回黑塔空间站（`/player/unstuck`）、未锁定闲置装备清理（`/player/clean-inventory`）、昵称签名修改（`/player/update-profile`）、自助改密（`/player/password`）以及注销其他会话（`/player/revoke-sessions`）。无需手工迁移数据库；部署前备份匹配的 Web、Common 程序集和配置，回滚不覆盖账号库。
+- 玩家后台的「货币战争」读取本人的对局和赛季目录（`POST /player/gridfight/status`、`POST /player/gridfight/catalog`），修改对局沿用本人有权限的 `/grid` 指令。管理员可通过命令页对选定玩家执行 `/grid`。旧管理端货币战争查询路径已移除。
 - `/sr-tools-export` 改为 `POST`，使用 JSON 请求体 `{"username":"<uid>","password":"<password>"}`。旧的 `GET ?uid=&password=` 形式返回 405，密码不再出现在 URL、代理日志或浏览器历史中。用 `GET` 下载导出数据的脚本或工具需要相应更新。
 
 ### 防滥用限制
@@ -52,6 +56,16 @@ IP 封锁会影响同一公网出口的其他玩家。设备 ID 由客户端提�
 
 - **已有安装保留原值。** `Config.json` 会在启动时写回，因此旧版本生成的文件中这些开关仍是打开的。
 - **回退：** 把开关重新设为 `true` 即可，没有其他依赖。
+
+### 可疑度评分与自动化风控
+
+`ServerOption.Auth.RiskControl` 按 `0–100` 可疑度指数（`low`、`medium`、`high`、`critical`）对账号进行多维评分，重点识别开放指令服中的批量注册与刷初始倒号团伙：
+
+- **检测分组**按命中重复备号的设备归集账号，以组内最高证据阶段分类。风控首页可筛选疑似交接、重复备号、待复核的限令账号和人工观察。当前未命中备号设备的限令或观察账号单独成组。白名单和仅有共享记录的账号不进入分组目录。点击某组后才加载该组图谱，再点 UID 查看个人证据。也可直接输入 UID 核查未入组的账号。
+- **重复备号**要求同一已记录设备上至少 `max(3, DeviceSharedThreshold)` 个非豁免账号在该号注册时间前后 `IpBurstWindowMinutes` 分钟内注册，且每个账号都在注册后 20 分钟内请求过批量指令。`AutoRestrictBatchCommands` 默认开启。达到该阶段且分数达到 `RestrictBatchScore`（默认 65）才自动限制该账号的批量指令，仍可登录和正常游玩。
+- **疑似交接**还要求该号有多个设备、多个公网网段，并在首次批量指令后改密。自动封号的判定窗口为首次批量指令后的 7 天。`AutoBanEnabled` 在新配置中默认关闭，显式开启后还须达到 `AutoBanScore`（默认 85）。`AutoBlockDeviceOnCritical` 默认关闭，开启后仅在自动封号时对至少 8 个已知账号、全部已封且均无豁免的设备追加封锁。
+- **升级复核**时请检查已有配置中显式保存的开关。既有封禁和限制可在风控中人工核查并解除。白名单、开发者及管理员豁免自动处置。旧记录缺少行为时间时，只能支撑有证据的较低阶段。
+- **存储与回滚：** 启动时自动创建 `AccountRisk` 与 `RiskAudit` 表。将 `RiskControl.Enabled` 设为 `false` 可立即停用自动拦截而不改动账号数据；回退旧版程序时新增的两张独立表保持闲置，不影响原有数据。
 
 ### DefaultPermissions
 
@@ -80,6 +94,16 @@ Dispatch 与 GameServer 分开运行时，两端必须设置一致且非空的 `
 | `POST /admin/api/identity-blocks` | `{"kind":"ip","value":"192.0.2.1","reason":"滥用","permanent":true}`；设备类型为 `device` |
 | `POST /admin/api/identity-blocks` | 定时示例：`{"kind":"device","value":"device-id","permanent":false,"duration":"7d"}` |
 | `DELETE /admin/api/identity-blocks/{id}` | 解除指定封锁，`id` 使用列表返回的规则 ID |
+| `GET /admin/api/risk/groups` | 检测分组摘要及策略，供首页使用 |
+| `GET /admin/api/risk/groups/detail?key=…` | 指定组的成员与证据连线。组键需进行 URL 编码，分组不存在或已解散时返回 HTTP 404 |
+| `GET /admin/api/risk/audits` | 最近的复核与处置记录 |
+| `GET /admin/api/risk/graph` | 管理员图谱，含关联组、UID、复核阶段、分数、策略、统计与审计 |
+| `GET /admin/api/risk` | 返回当前风控策略、统计概览、账号可疑度排行、设备/IP/网段/连号团伙簇及最近审计记录 |
+| `GET /admin/api/risk/accounts/{uid}` | 返回单账号可疑度扣分明细、同簇关联账号、历史 IP、设备 ID 与设备指纹键 |
+| `POST /admin/api/risk/policy` | 更新 `RiskControl` 开关与阈值（例如 `{"restrict_batch_score":65,"auto_ban_duration":"7d"}`） |
+| `POST /admin/api/risk/accounts/{uid}/state` | 设置人工状态（`0` 自动、`1` 白名单、`2` 重点观察）或 `{"lift_restrictions":true,"unban":true}` |
+| `POST /admin/api/risk/cluster-action` | 团伙批量处置（`ban`、`unban`、`whitelist`、`unrestrict`，或带 `"confirm":"DELETE"` 的 `delete`），支持附带 `block_device_key` 同步封设备 |
+| `POST /admin/api/risk/audits/clear` | 清空已保存的 `RiskAudit` 风控审计日志 |
 
 封锁已有哈希时，以 `identity_key` 替换 `value`，两者不能同时提供。API 同样验证类型、地址格式和时长；重复封锁同一规范化标识会更新该规则。
 

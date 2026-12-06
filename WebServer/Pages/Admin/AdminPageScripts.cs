@@ -13,19 +13,21 @@ public static partial class AdminPageScripts
         return string.Concat(
             Core(),
             OverviewModule(),
+            RiskModule(),
+            RiskGraph(),
             AccountsModule(),
+            WorkshopModule(),
             IdentityBlocksModule(),
             SessionsModule(),
-            GridFightModule(),
             MailModule(),
             AnnounceModule(),
             AccessModule(),
             CommandsModule(),
+            HandbookModule(),
             SettingsModule(),
             HotfixModule(),
             LogsModule(),
             MaintenanceModule(),
-            HandbookModule(),
             Boot());
     }
 
@@ -68,10 +70,10 @@ public static partial class AdminPageScripts
 
       const modules = [];
       const moduleGroups = [
-        { id: "overview", modules: ["overview"] },
-        { id: "players", modules: ["accounts", "blocks", "sessions", "gridfight", "mail", "announce"] },
-        { id: "server", modules: ["commands", "access", "settings", "hotfix"] },
-        { id: "ops", modules: ["logs", "maintenance", "handbook"] }
+        { id: "overview", modules: ["overview", "risk"] },
+        { id: "players", modules: ["accounts", "sessions", "mail", "announce"] },
+        { id: "server", modules: ["commands", "handbook", "access", "settings", "hotfix"] },
+        { id: "ops", modules: ["logs", "maintenance"] }
       ];
 
       function registerModule(module) {
@@ -311,7 +313,7 @@ public static partial class AdminPageScripts
           if (response.status === 401 && !options.allowUnauthorized) {
             clearSession(true);
           }
-          throw new Error(payload.message || t("common.request_failed"));
+          throw Object.assign(new Error(payload.message || t("common.request_failed")), { status: response.status });
         }
         return payload.data;
       }
@@ -322,7 +324,7 @@ public static partial class AdminPageScripts
         const response = await fetch(path, { headers });
         if (!response.ok) {
           const payload = await response.json().catch(() => ({}));
-          throw new Error(payload.message || t("common.request_failed"));
+          throw Object.assign(new Error(payload.message || t("common.request_failed")), { status: response.status });
         }
         return response.blob();
       }
@@ -374,55 +376,115 @@ public static partial class AdminPageScripts
       // confirmDialog({ title, message, confirmLabel, danger, requireText, input, placeholder }) -> Promise
       function confirmDialog(options = {}) {
         return new Promise(resolve => {
-          const host = $("#modal-host");
+          const dialog = $("#modal-dialog");
+          if (!dialog) { resolve(false); return; }
           const requireText = options.requireText || "";
           const wantsInput = Boolean(options.input) || Boolean(requireText);
-          host.innerHTML = String(html`
-            <div class="modal-backdrop">
-              <div class="modal" role="dialog" aria-modal="true">
-                <h3>${options.title || t("common.confirm")}</h3>
-                ${options.message ? html`<p class="modal-message">${options.message}</p>` : ""}
-                ${wantsInput ? html`
-                  <label class="field">
-                    <span>${requireText ? t("common.type_to_confirm", { text: requireText }) : (options.inputLabel || "")}</span>
-                    <input id="modal-input" autocomplete="off" placeholder="${options.placeholder || ""}" value="${options.value || ""}">
-                  </label>` : ""}
-                <div class="modal-actions">
-                  <button class="btn ghost" type="button" data-modal="cancel">${t("common.cancel")}</button>
-                  <button class="btn ${options.danger ? "danger" : "primary"}" type="button" data-modal="ok" ${requireText ? "disabled" : ""}>${options.confirmLabel || t("common.confirm")}</button>
-                </div>
-              </div>
-            </div>`);
+          dialog.returnValue = "";
+          dialog.innerHTML = String(html`
+            <h1 id="modal-title">${options.title || t("common.confirm")}</h1>
+            ${options.message ? html`<p class="modal-message">${options.message}</p>` : ""}
+            ${wantsInput ? html`
+              <label class="field">
+                <span>${requireText ? t("common.type_to_confirm", { text: requireText }) : (options.inputLabel || "")}</span>
+                <input id="modal-input" autocomplete="off" placeholder="${options.placeholder || ""}" value="${options.value || ""}">
+              </label>` : ""}
+            <form method="dialog" class="modal-actions">
+              <button class="btn ghost" value="cancel" ${options.danger && !wantsInput ? "autofocus" : ""}>${t("common.cancel")}</button>
+              <button class="btn ${options.danger ? "danger" : "primary"}" value="ok" data-modal="ok" ${requireText ? "disabled" : ""} ${!options.danger && !wantsInput ? "autofocus" : ""}>${options.confirmLabel || t("common.confirm")}</button>
+            </form>`);
 
-          const input = $("#modal-input", host);
-          const okButton = $("[data-modal=ok]", host);
-          const close = result => {
-            host.innerHTML = "";
-            document.removeEventListener("keydown", onKey);
+          const input = $("#modal-input", dialog);
+          const okButton = $("[data-modal=ok]", dialog);
+          let settled = false;
+          const finish = result => {
+            if (settled) return;
+            settled = true;
+            dialog.removeEventListener("close", onClose);
+            dialog.returnValue = "";
+            dialog.innerHTML = "";
             resolve(result);
           };
-          const onKey = event => {
-            if (event.key === "Escape") close(false);
-            if (event.key === "Enter" && !okButton.disabled && document.activeElement !== okButton) {
-              event.preventDefault();
-              okButton.click();
-            }
+          const onClose = () => {
+            const accepted = dialog.returnValue === "ok";
+            if (!accepted) { finish(false); return; }
+            finish(wantsInput && !requireText ? (input?.value ?? "") : true);
           };
-          document.addEventListener("keydown", onKey);
-          $("[data-modal=cancel]", host).addEventListener("click", () => close(false));
-          $(".modal-backdrop", host).addEventListener("click", event => {
-            if (event.target === event.currentTarget) close(false);
-          });
-          okButton.addEventListener("click", () => close(wantsInput && !requireText ? (input?.value ?? "") : true));
+          dialog.addEventListener("close", onClose);
+
+          if (!("closedBy" in HTMLDialogElement.prototype)) {
+            let pressedOutside = false;
+            const outside = e => {
+              const r = dialog.getBoundingClientRect();
+              return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            dialog.addEventListener("pointerdown", e => { pressedOutside = outside(e); });
+            dialog.addEventListener("pointerup", e => { if (pressedOutside && outside(e)) dialog.close("cancel"); });
+          }
+
+          dialog.showModal();
           if (input) {
             input.addEventListener("input", () => {
               if (requireText) okButton.disabled = input.value.trim() !== requireText;
             });
+            input.addEventListener("keydown", event => {
+              if (event.key === "Enter" && !okButton.disabled) {
+                event.preventDefault();
+                dialog.close("ok");
+              }
+            });
             input.focus();
-          } else {
-            okButton.focus();
           }
         });
+      }
+
+      function openCustomDialog(options = {}) {
+        const dialog = $("#modal-dialog");
+        if (!dialog) return null;
+        dialog.classList.toggle("wide", Boolean(options.wide));
+        dialog.returnValue = "";
+        dialog.innerHTML = String(html`
+          <div class="row space-between">
+            <h1 id="modal-title">${options.title || ""}</h1>
+            <button class="btn ghost small" type="button" data-dialog-close>${t("common.dismiss")}</button>
+          </div>
+          <div id="modal-custom-body" class="stack">${options.body || ""}</div>`);
+        const cleanup = () => {
+          dialog.removeEventListener("close", cleanup);
+          dialog.classList.remove("wide");
+          dialog.innerHTML = "";
+        };
+        dialog.addEventListener("close", cleanup);
+        $("[data-dialog-close]", dialog)?.addEventListener("click", () => dialog.close("cancel"));
+        dialog.showModal();
+        if (options.bind) options.bind(dialog, () => dialog.close("ok"));
+        return dialog;
+      }
+
+      function propLabel(prop) {
+        if (!prop) return "";
+        const key = `prop.${prop}`;
+        const table = I18N[state.lang] || {};
+        return table[key] || (I18N.en && I18N.en[key]) || prop;
+      }
+
+      // --------------------------------------------------------- color theme
+      const THEME_KEY = "m7-color-scheme";
+      function toggleColorScheme() {
+        const meta = $('meta[name="color-scheme"]');
+        if (!meta) return;
+        const stored = readStorage(THEME_KEY);
+        const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const currentDark = stored ? stored === "dark" : systemDark;
+        const target = currentDark ? "light" : "dark";
+        const systemScheme = systemDark ? "dark" : "light";
+        if (target === systemScheme) {
+          writeStorage(THEME_KEY, null);
+          meta.content = "light dark";
+        } else {
+          writeStorage(THEME_KEY, target);
+          meta.content = target;
+        }
       }
 
       // ------------------------------------------------------- UI primitives
@@ -544,8 +606,23 @@ public static partial class AdminPageScripts
         // The generator writes the sections in this fixed order with localized headings ("#Item" / "#物品"),
         // so the i-th heading is mapped onto a stable id and the localized text is kept as the title.
         canonicalSections: ["Command", "Avatar", "Item", "StageId", "MainMission", "SubMission", "RogueBuff",
-          "RogueMiracle", "CurrencyWarRole", "CurrencyWarEquipment", "CurrencyWarConsumable", "CurrencyWarOrb",
-          "RogueDiceSurface", "RogueDialogue"],
+          "RogueMiracle", "CurrencyWarRole", "CurrencyWarTrait", "CurrencyWarEquipment", "CurrencyWarConsumable",
+          "CurrencyWarOrb", "CurrencyWarPortal", "CurrencyWarAugment", "CurrencyWarPetPal", "CurrencyWarDivision",
+          "CurrencyWarRoute", "RogueDiceSurface", "RogueDialogue"],
+        remoteSections: {},
+        async remoteSearch(section, q = "", limit = 50) {
+          try {
+            const data = await api("/admin/api/handbook/catalog", { query: { section, q, limit } });
+            return data.entries || [];
+          } catch {
+            return [];
+          }
+        },
+        resolveId(value) {
+          const text = String(value ?? "").trim();
+          const match = /^(\d+)/.exec(text) || /\((\d+)\)\s*$/.exec(text) || /#(\d+)/.exec(text);
+          return match ? Number(match[1]) : 0;
+        },
         parse(text) {
           const sections = {};
           const order = [];
@@ -603,6 +680,40 @@ public static partial class AdminPageScripts
         }
       };
 
+      function bindHandbookPicker(root, inputSelector, listSelector, sectionOrFn, onPicked) {
+        const input = typeof inputSelector === "string" ? $(inputSelector, root) : inputSelector;
+        const list = typeof listSelector === "string" ? $(listSelector, root) : listSelector;
+        if (!input || !list) return;
+        let seq = 0;
+        const paint = async () => {
+          const mySeq = ++seq;
+          const sec = typeof sectionOrFn === "function" ? sectionOrFn() : sectionOrFn;
+          if (!sec) { list.classList.add("hidden"); return; }
+          const q = input.value.trim();
+          const entries = await handbook.remoteSearch(sec, q, 30);
+          if (mySeq !== seq) return;
+          if (!entries.length) { list.classList.add("hidden"); return; }
+          list.classList.remove("hidden");
+          list.innerHTML = String(html`${entries.map(e => html`
+            <button type="button" class="picker-item" data-pick-id="${e.id}" data-pick-name="${e.name}">
+              <span class="name">${e.name}${e.detail ? html` <span class="muted small">· ${e.detail}</span>` : ""}</span>
+              <span class="id">#${e.id}</span>
+            </button>`)}`);
+          on(list, "[data-pick-id]", "mousedown", ev => {
+            ev.preventDefault();
+            const id = ev.currentTarget.dataset.pickId;
+            const name = ev.currentTarget.dataset.pickName;
+            input.value = id;
+            list.classList.add("hidden");
+            if (onPicked) onPicked(id, name);
+          });
+        };
+        const debouncedPaint = debounce(paint, 130);
+        input.addEventListener("focus", paint);
+        input.addEventListener("input", debouncedPaint);
+        input.addEventListener("blur", () => setTimeout(() => list.classList.add("hidden"), 150));
+      }
+
       // ---------------------------------------------------------------- shell
       const els = {};
 
@@ -648,6 +759,13 @@ public static partial class AdminPageScripts
           els.sidebar.classList.toggle("open");
         });
         on(document, "[data-lang]", "click", event => setLanguage(event.currentTarget.dataset.lang));
+        on(document, "[data-theme-toggle]", "click", toggleColorScheme);
+        window.addEventListener("storage", event => {
+          if (event.key === THEME_KEY) {
+            const meta = $('meta[name="color-scheme"]');
+            if (meta) meta.content = (event.newValue === "light" || event.newValue === "dark") ? event.newValue : "light dark";
+          }
+        });
         window.addEventListener("hashchange", () => routeFromHash());
         document.addEventListener("visibilitychange", () => {
           if (document.hidden) stopPolling();
@@ -777,16 +895,15 @@ public static partial class AdminPageScripts
       // ----------------------------------------------------------------- nav
       function renderNav() {
         if (!els.nav) return;
+        const openCases = state.cache.overview?.stats?.open_risk_cases || 0;
         els.nav.innerHTML = String(html`${moduleGroups.map(group => html`
           <div class="nav-group">
             <p class="nav-group-title">${t(`nav.group.${group.id}`)}</p>
             ${group.modules.map(id => findModule(id)).filter(Boolean).map(module => html`
-              <a class="nav-item ${module.id === state.activeModule ? "active" : ""}" href="#/${module.id}" data-module="${module.id}">
+              <a class="nav-item ${module.id === state.activeModule ? "active" : ""}" href="#/${module.id}" data-module="${module.id}" title="${t(`nav.${module.id}.summary`)}">
                 <span class="nav-icon" aria-hidden="true">${raw(module.icon || "")}</span>
-                <span class="nav-text">
-                  <strong>${t(`nav.${module.id}`)}</strong>
-                  <span>${t(`nav.${module.id}.summary`)}</span>
-                </span>
+                <span class="nav-label">${t(`nav.${module.id}`)}</span>
+                ${module.id === "risk" && openCases > 0 ? html`<span class="nav-badge">${openCases}</span>` : ""}
               </a>`)}
           </div>`)}`);
         on(els.nav, "[data-module]", "click", () => els.sidebar.classList.remove("open"));
@@ -797,11 +914,13 @@ public static partial class AdminPageScripts
         const hash = window.location.hash.replace(/^#\/?/, "");
         const path = hash.split("?", 1)[0];
         const [moduleId, ...rest] = path.split("/").filter(Boolean);
-        const target = findModule(moduleId) ? moduleId : (readStorage(STORAGE.module) || "overview");
+        const requested = moduleId || readStorage(STORAGE.module);
+        const target = requested === "blocks" ? "risk" : requested === "gridfight" ? "accounts" : requested;
         const params = {};
         if (rest.length) params.id = decodeURIComponent(rest[0]);
         const query = hash.includes("?") ? hash.slice(hash.indexOf("?") + 1) : "";
         for (const [key, value] of new URLSearchParams(query)) params[key] = value;
+        if (requested === "blocks") params.view = "rules";
         activateModule(target, params);
       }
 
