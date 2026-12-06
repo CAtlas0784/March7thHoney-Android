@@ -212,9 +212,9 @@ async Task<List<(ushort CmdId, byte[] Payload)>> Drain(CaptureTransport transpor
     var packet = new PacketStoryLineTrialAvatarChangeScNotify([TrialId, SecondTrialId, 0], [SecondTrialId], true);
     var proto = StoryLineTrialAvatarChangeScNotify.Parser.ParseFrom(packet.Data);
     Check("story trial change notify writes only the declared proto tags",
-        StoryLineTrialAvatarChangeScNotify.EDBMIFNEHHHFieldNumber == 12 &&
-        StoryLineTrialAvatarChangeScNotify.OLPNMKAPDLPFieldNumber == 4 &&
-        StoryLineTrialAvatarChangeScNotify.ILIDIIGALKDFieldNumber == 3);
+        StoryLineTrialAvatarChangeScNotify.EDBMIFNEHHHFieldNumber == 9 &&
+        StoryLineTrialAvatarChangeScNotify.OLPNMKAPDLPFieldNumber == 13 &&
+        StoryLineTrialAvatarChangeScNotify.ILIDIIGALKDFieldNumber == 14);
     Check("story trial change notify payload round-trips without byte drift",
         proto.ToByteArray().SequenceEqual(packet.Data));
     var declaredOnly = new StoryLineTrialAvatarChangeScNotify { OLPNMKAPDLP = proto.OLPNMKAPDLP };
