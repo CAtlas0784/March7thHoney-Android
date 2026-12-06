@@ -14,8 +14,21 @@ internal static class DiceCombatConfig
     {
         return Encode(output =>
         {
+            // Field numbers follow the 4.7.0 client schema (CCNGMFEFNKG, cmd 9273)
+            // from Proto/4.7/dumper/Raw/StarRail.proto.
+            WriteMessage(output, 4, Encode(message =>
+            {
+                foreach (var stage in snapshot.DGFNLDBFLAJ.LNPPFHHACPF)
+                    WriteMessage(message, 1, Encode(item =>
+                    {
+                        WriteUInt32(item, 2, stage.FPJMKDNDENK);
+                        WriteUInt32(item, 6, stage.StageId);
+                    }));
+                WritePackedUInt32(message, 2, snapshot.DGFNLDBFLAJ.GNNBMNHOIFG);
+            }));
+
             foreach (var avatar in snapshot.AvatarList)
-                WriteMessage(output, 2, Encode(message =>
+                WriteMessage(output, 11, Encode(message =>
                 {
                     WriteUInt32(message, 1, avatar.DiceAvatarId);
                     WriteUInt32(message, 2, avatar.Level);
@@ -23,24 +36,14 @@ internal static class DiceCombatConfig
                     WriteInt64(message, 4, avatar.UnlockTime);
                 }));
 
-            WriteMessage(output, 6, Encode(message =>
-            {
-                foreach (var stage in snapshot.DGFNLDBFLAJ.LNPPFHHACPF)
-                    WriteMessage(message, 3, Encode(item =>
-                    {
-                        WriteUInt32(item, 4, stage.StageId);
-                        WriteUInt32(item, 14, stage.FPJMKDNDENK);
-                    }));
-                WritePackedUInt32(message, 5, snapshot.DGFNLDBFLAJ.GNNBMNHOIFG);
-            }));
-
-            WritePackedUInt32(output, 11, snapshot.OHFIIBEIPJE);
             foreach (var stage in snapshot.KCNEKEGGAGG)
-                WriteMessage(output, 15, Encode(message =>
+                WriteMessage(output, 14, Encode(message =>
                 {
-                    WriteUInt32(message, 12, stage.CLEKAKLPNBP);
-                    WriteInt64(message, 15, stage.UnlockTime);
+                    WriteUInt32(message, 1, stage.CLEKAKLPNBP);
+                    WriteInt64(message, 10, stage.UnlockTime);
                 }));
+
+            WritePackedUInt32(output, 15, snapshot.OHFIIBEIPJE);
         });
     }
 
