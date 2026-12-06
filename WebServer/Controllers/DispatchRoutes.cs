@@ -50,6 +50,7 @@ public static class DispatchRoutes
 
         // === AUTHENTICATION ===
         app.MapPost("/account/register", Register);
+        app.MapPost("/account/register/email-code", RegistrationEmailCodes.Send);
         app.MapPost("/account/ma-passport/api/register", Register);
         app.MapPost("/account/ma-passport/api/webRegisterByPassword", Register);
         app.MapPost("/hkrpg_global/account/ma-passport/api/webRegisterByPassword", Register);
@@ -241,7 +242,7 @@ public static class DispatchRoutes
                 Math.Max(Config.ServerOption.Auth.MinimumPasswordLength, 1),
                 Config.GameServer.GameServerName,
                 Config.ServerOption.Auth.RegistrationPageIcon,
-                Config.ServerOption.Auth.EnableRegistration), "text/html; charset=utf-8");
+                Config.ServerOption.Auth.EnableRegistration, Config.ServerOption.Auth.RequireEmailCodeForRegistration), "text/html; charset=utf-8");
         }
 
         if (IsLoginPlatformPasswordResetRoute(route))

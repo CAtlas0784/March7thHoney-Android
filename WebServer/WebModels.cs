@@ -13,9 +13,43 @@ public sealed record ConsoleResult(int retcode, string message, string output);
 // /player — player self-service console (typed endpoints; ConsoleResult stays the launcher contract)
 public sealed record ConsoleEnvelope<T>(int retcode, string message, T data);
 
+// POST /player/gridfight/status — live snapshot of an online player's Currency War run
+public sealed record GridFightStatusData(int uid, bool online, string nickname, GridFightRunData? run);
+
+public sealed record GridFightRunData(
+    uint season, uint division, uint chapter, uint section, string phase, uint portal_id,
+    uint gold, uint level, uint exp, uint max_level, uint hp, uint max_hp, uint free_refresh, uint win_streak,
+    uint max_active, uint trailblaze_coin, uint trailblaze_spent, List<uint> investments,
+    List<GridFightRoleBrief> roles, List<GridFightTraitBrief> traits, List<GridFightEquipmentBrief> equipments,
+    List<GridFightConsumableBrief> consumables);
+
+public sealed record GridFightRoleBrief(
+    uint unique_id, uint role_id, uint avatar_id, uint cost, uint star, uint position, bool on_board, List<uint> equipment_ids);
+
+public sealed record GridFightTraitBrief(uint trait_id, uint layer, int members);
+
+public sealed record GridFightEquipmentBrief(uint unique_id, uint equipment_id, string category, bool equipped);
+
+public sealed record GridFightConsumableBrief(uint item_id, uint count);
+
+// POST /player/gridfight/catalog — pickers for the Currency War panel
+public sealed record GridFightCatalogData(
+    uint season, List<GridFightCatalogRole> roles, List<GridFightCatalogAugment> augments, List<uint> traits,
+    List<GridFightCatalogEquipment> equipments, List<uint> consumables, GridFightNameTable names);
+
+public sealed record GridFightCatalogRole(uint id, uint avatar_id, uint cost, List<uint> traits);
+
+public sealed record GridFightCatalogAugment(uint id, string quality, uint category);
+
+public sealed record GridFightCatalogEquipment(uint id, string category);
+
+public sealed record GridFightNameTable(
+    Dictionary<string, string> augments, Dictionary<string, string> traits, Dictionary<string, string> portals,
+    Dictionary<string, string> items, Dictionary<string, string> avatars);
+
 public sealed record ConsolePlayerData(
     int uid, string username, string nickname, int level, int world_level, string role, bool online,
-    bool has_password, List<string> permissions, long expires_at);
+    bool has_password, List<string> permissions, long expires_at, bool email_linked = false);
 
 public sealed record ConsoleLoginData(string token, ConsolePlayerData player);
 
@@ -27,6 +61,46 @@ public sealed record ConsoleCommandItem(
 
 public sealed record ConsoleCatalogData(
     List<ConsoleCommandItem> commands, int count, int allowed_count, string role, List<string> permissions);
+
+public sealed record ConsoleAvatarInfo(
+    int id, int path_id, string name, int level, int promotion, int rank,
+    int equip_id, string equip_name, int equip_level, int equip_rank,
+    int relic_count, int skill_nodes, bool in_lineup);
+
+public sealed record ConsoleMailItem(
+    int id, string title, string sender, long send_time, long expire_time, bool is_read, int attachment_count);
+
+public sealed record ConsoleSecurityInfo(
+    bool has_password, bool email_verified, bool email_linked, string email_masked,
+    string registration_ip, string last_ip, long created_at, long last_seen_at,
+    int device_count, List<string> known_devices, List<string> known_ips, bool batch_restricted);
+
+public sealed record ConsoleProfileData(
+    int uid, string username, string nickname, string signature, string role, bool online,
+    int level, int exp, int world_level, int scoin, int hcoin, int mcoin,
+    int stamina, double stamina_reserve, int fake_time_date,
+    int plane_id, int floor_id, int entry_id, bool in_battle, bool in_raid,
+    int finished_missions, int running_missions,
+    int material_count, int equipment_count, int relic_count,
+    List<int> lineup, List<ConsoleAvatarInfo> avatars, List<ConsoleMailItem> mails,
+    ConsoleSecurityInfo security);
+
+public sealed record ConsoleAffixMeta(int id, string prop, int step);
+
+public sealed record ConsoleRelicPieceMeta(
+    int relic_id, int set_id, int slot, string name, int main_group, int sub_group, int max_level);
+
+public sealed record ConsoleAvatarBuildHint(
+    int avatar_id, int set4_id, int set2_id, Dictionary<string, string> slot_props, List<string> sub_props);
+
+public sealed record ConsoleGameData(
+    bool has_resource_tables,
+    List<ConsoleRelicPieceMeta> relics,
+    Dictionary<string, List<ConsoleAffixMeta>> main_groups,
+    Dictionary<string, List<ConsoleAffixMeta>> sub_groups,
+    List<ConsoleAvatarBuildHint> recommendations);
+
+public sealed record ConsolePasswordChangeData(string? token, long expires_at);
 
 // /handbook/languages
 public sealed record HandbookLanguages(List<string> languages);
@@ -97,12 +171,15 @@ public readonly record struct AccountSummary(
     bool banned, string ban_reason, long ban_expires_at, long ban_created_at, bool ban_permanent,
     long ban_remaining_seconds, int identity_keys, int world_level,
     string registration_ip, string last_ip, string current_ip, long created_at, long last_seen_at,
-    List<string> ip_addresses, List<string> device_ids, List<string> device_keys);
+    List<string> ip_addresses, List<string> device_ids, List<string> device_keys,
+    int risk_score = 0, string risk_level = "low", bool batch_restricted = false,
+    string tags = "", string admin_note = "");
 
 public sealed record AccountDeleteFailure(int uid, string message);
 public sealed record BulkDeleteData(List<int> deleted_uids, List<int> missing_uids, List<AccountDeleteFailure> failed);
 public sealed record IdentityBlockSummary(int id, string kind, string value, string identity_key, string reason,
-    long created_at, long expires_at, bool active);
+    long created_at, long expires_at, bool active, bool registration_only = false, string source = "manual",
+    string rule_id = "");
 public sealed record IdentityBlocksData(List<IdentityBlockSummary> blocks);
 public sealed record IdentityBlockWrap(IdentityBlockSummary block, int affected_accounts);
 
@@ -110,7 +187,7 @@ public sealed record AccountsData(List<AccountSummary> accounts, int count, List
 
 public sealed record OverviewStats(
     int total_accounts, int online_players, int banned_accounts, int unverified_email, int roles,
-    int connections, int password_missing);
+    int connections, int password_missing, int high_risk_accounts = 0, int risk_clusters = 0, int open_risk_cases = 0);
 
 public sealed record OverviewServer(
     string name, string game_address, string database, long uptime_seconds, double process_memory_mb,
@@ -159,4 +236,4 @@ public sealed record WebAccountInfo(
 public sealed record WebAccountWrap(WebAccountInfo account);
 
 public sealed record WebAccountStatus(
-    string server_name, string version, int accounts, int online, bool ready);
+    string server_name, string version, int accounts, int online, bool ready, long binding_deadline);

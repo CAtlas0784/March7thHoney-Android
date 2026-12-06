@@ -12,6 +12,7 @@ public class AccountData : BaseDatabaseDataHelper
     public string? Email { get; set; }
     public string? NormalizedEmail { get; set; }
     public bool IsEmailVerified { get; set; }
+    public string? WebsiteBindingOwner { get; set; }
     public long EmailVerifiedAt { get; set; }
     public string? EmailVerificationTokenHash { get; set; }
     public long EmailVerificationTokenExpireAt { get; set; }
@@ -106,7 +107,8 @@ public class AccountData : BaseDatabaseDataHelper
     {
         if (IsDeleting || DatabaseHelper.IsUidDeleted(Uid)) return false;
 
-        return !ConfigManager.Config.ServerOption.Auth.RequireVerifiedEmailForLogin || IsEmailVerified;
+        return !LegacyEmailBinding.IsOverdue(this, Extensions.GetUnixSec()) &&
+               (!ConfigManager.Config.ServerOption.Auth.RequireVerifiedEmailForLogin || IsEmailVerified);
     }
 
     public AccountBanStatus GetBanStatus(bool identityMatched = false)
@@ -262,8 +264,12 @@ public class AccountData : BaseDatabaseDataHelper
         return AuthSecurity.VerifyPassword(password, PasswordSalt, PasswordHash, PasswordIterations);
     }
 
-    public void SetEmail(string email, bool verified)
+    public void SetEmail(string email, bool verified) => SetEmail(email, verified, null);
+
+    internal void SetEmail(string email, bool verified, string? websiteOwner, bool requireDurable = false)
     {
+        var before = (Email, NormalizedEmail, IsEmailVerified, EmailVerifiedAt, WebsiteBindingOwner,
+            EmailVerificationTokenHash, EmailVerificationTokenExpireAt, PasswordResetTokenHash, PasswordResetTokenExpireAt);
         var normalizedEmail = NormalizeEmail(email);
         var emailChanged = !string.Equals(NormalizedEmail ?? NormalizeEmail(Email), normalizedEmail,
             StringComparison.OrdinalIgnoreCase);
@@ -277,7 +283,18 @@ public class AccountData : BaseDatabaseDataHelper
             ClearPasswordResetToken(false);
         if (!verified)
             ClearLoginTokens(false);
-        PersistAuthState();
+        if (websiteOwner != null || requireDurable)
+        {
+            if (websiteOwner != null) WebsiteBindingOwner = websiteOwner;
+            try { DatabaseHelper.SaveDatabaseType(this, requireDurable: true); }
+            catch
+            {
+                (Email, NormalizedEmail, IsEmailVerified, EmailVerifiedAt, WebsiteBindingOwner,
+                    EmailVerificationTokenHash, EmailVerificationTokenExpireAt, PasswordResetTokenHash, PasswordResetTokenExpireAt) = before;
+                throw;
+            }
+        }
+        else PersistAuthState();
     }
 
     public string GenerateEmailVerificationToken()

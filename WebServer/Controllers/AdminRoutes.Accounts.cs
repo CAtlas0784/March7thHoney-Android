@@ -36,8 +36,10 @@ public static partial class AdminRoutes
 
     private static IResult GetAccounts()
     {
-        var accounts = GetAllAccounts()
-            .Select(ToAccountSummary)
+        var rawAccounts = GetAllAccounts();
+        var riskIndex = AccountRiskHelper.BuildClusterIndex(rawAccounts);
+        var accounts = rawAccounts
+            .Select(a => ToAccountSummary(a, riskIndex))
             .OrderBy(account => account.uid)
             .ToList();
 

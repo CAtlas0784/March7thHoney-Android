@@ -100,6 +100,7 @@ config.ServerOption.EnableMission = false;
 config.ServerOption.AutoCreateUser = true;
 config.ServerOption.Auth.PasswordHashIterations = 10000;
 config.ServerOption.Auth.SendVerificationEmailOnRegister = false;
+config.ServerOption.Auth.RequireEmailCodeForRegistration = false;
 config.ServerOption.Auth.AntiAbuse.RateLimitEnabled = false;
 config.ServerOption.Auth.AntiAbuse.LoginRateLimitEnabled = false;
 config.ServerOption.Auth.AntiAbuse.LimitRegistrationPerIdentity = false;

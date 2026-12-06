@@ -31,6 +31,24 @@ The website handles sign-up, email verification and invitation codes; this API o
 
 ## Authentication
 
+`POST /external/web-account/v1/accounts/{uid}/bind` accepts `owner` (stable website user UUID), `email`
+(the signed-in user's verified address, never a form field) and the original game `password`. The website
+serializes claims per UID and user; the game server rejects another owner, a different verified mailbox,
+invalid credentials, blocked/deleting accounts and email collisions. Retries by the original owner are safe.
+This endpoint remains available after expiry and never creates a UID or changes a password, save or ban.
+
+`LegacyEmailBindingStartsAt` under `ServerOption.Auth` is the fixed opening time (UTC Unix seconds; 0 disables).
+With the deadline off, existing accounts can continue playing. New self-registration still requires mail
+verification when `RequireEmailCodeForRegistration` is enabled. To link only a game mailbox, sign in to
+`/player/index.html#email`. The browser posts to `/player/email/code`, then `/player/email/bind` with the
+address, challenge, 8-digit code and current password. This requires a same-origin player session. It does
+not create a website owner, replace a verified mailbox or change game credentials. Codes expire in ten minutes.
+`status.data.binding_deadline` is exactly 14 days later. `LegacyEmailBindingUrl` points to the HTTPS binding page.
+Existing accounts without a verified real mailbox lose game access at that instant, including cached tokens
+and ongoing play; they may still link and recover. Do not move the start at restart or enable global
+`RequireVerifiedEmailForLogin` for this rollout. Back up binaries, configuration, both databases and the
+website release. Roll back binaries/configuration without restoring databases over newer saves or claims.
+
 Every request carries the header `X-March7thHoney-Web-Secret: <Secret>` (compared in constant time). On failure the response is 401 `{"retcode":-1,"message":"Unauthorized","error":"unauthorized"}`.
 
 ## Responses

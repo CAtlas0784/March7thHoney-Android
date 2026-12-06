@@ -92,15 +92,19 @@ public class DatabaseHelper
         foreach (var account in GetAllInstanceFromMap<AccountData>() ?? []) account.SyncPermissionsWithRole();
         LoadType(conn, typeof(IdentityBlockData));
         LoadType(conn, typeof(DeletedAccountData));
+        LoadType(conn, typeof(RiskAllowData));
         IdentityBlockHelper.Initialize();
+        AccountRiskHelper.InitializeAllowlist();
         LoadAccount = true;
 
         foreach (var type in EntityStores.Map.Keys)
         {
-            if (type == typeof(AccountData) || type == typeof(IdentityBlockData) || type == typeof(DeletedAccountData)) continue;
+            if (type == typeof(AccountData) || type == typeof(IdentityBlockData) ||
+                type == typeof(DeletedAccountData) || type == typeof(RiskAllowData)) continue;
             LoadType(conn, type);
         }
 
+        AccountRiskHelper.Initialize();
         WarmupFormatters();
 
         LastSaveTick = DateTime.UtcNow.Ticks;
@@ -382,13 +386,19 @@ public class DatabaseHelper
         }
     }
 
-    public static void SaveDatabaseType<T>(T instance) where T : BaseDatabaseDataHelper
+    public static void SaveDatabaseType<T>(T instance) where T : BaseDatabaseDataHelper => SaveDatabaseType(instance, false);
+
+    internal static void SaveDatabaseType<T>(T instance, bool requireDurable) where T : BaseDatabaseDataHelper
     {
         lock (PersistenceLock)
         {
             try
             {
-                if (!EntityStores.Map.TryGetValue(instance.GetType(), out var store)) return;
+                if (!EntityStores.Map.TryGetValue(instance.GetType(), out var store))
+                {
+                    if (requireDurable) throw new InvalidOperationException("Missing account store");
+                    return;
+                }
                 if (IsRewardProtected(instance) && IsHeld(instance.Uid))
                 {
                     MarkDirty(instance.Uid);
@@ -401,6 +411,7 @@ public class DatabaseHelper
             }
             catch (Exception e)
             {
+                if (requireDurable) throw;
                 logger.Error(I18NManager.Translate("Server.Log.DatabaseSaveFailed"), e);
             }
         }

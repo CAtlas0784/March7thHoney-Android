@@ -111,10 +111,7 @@ public class QuestManager(PlayerInstance player) : BasePlayerManager<QuestData>(
     public QuestInfo ResetQuestState(int questId, QuestStatus status)
     {
         if (!Data.Quests.TryGetValue(questId, out var questInfo))
-        {
-            questInfo = new QuestInfo { QuestId = questId };
-            Data.Quests.Add(questId, questInfo);
-        }
+            questInfo = Data.Quests.GetOrAdd(questId, id => new QuestInfo { QuestId = id });
 
         questInfo.QuestStatus = status;
         if (status == QuestStatus.QuestDoing)
@@ -149,7 +146,7 @@ public class QuestManager(PlayerInstance player) : BasePlayerManager<QuestData>(
             Progress = 0
         };
 
-        Data.Quests.Add(questId, questInfo);
+        if (!Data.Quests.TryAdd(questId, questInfo)) return null; // accepted concurrently
         MarkQuestDataDirty();
 
         if (sync) await Player.SendPacket(new PacketPlayerSyncScNotify(questInfo));

@@ -94,6 +94,7 @@ public static class AdminSettingsRegistry
         var option = Config.ServerOption;
         var auth = option.Auth;
         var anti = auth.AntiAbuse;
+        var risk = auth.RiskControl;
         var email = auth.Email;
         var smtp = email.Smtp;
         var announce = option.ServerAnnounce;
@@ -151,6 +152,7 @@ public static class AdminSettingsRegistry
         yield return Int("ServerOption.Auth.ComboTokenExpireMinutes", "auth", () => auth.ComboTokenExpireMinutes, v => auth.ComboTokenExpireMinutes = v, 1, 5256000);
         yield return Str("ServerOption.Auth.RegistrationPageIcon", "auth", () => auth.RegistrationPageIcon, v => auth.RegistrationPageIcon = v, 0, 2048);
         yield return Bool("ServerOption.Auth.SendVerificationEmailOnRegister", "auth", () => auth.SendVerificationEmailOnRegister, v => auth.SendVerificationEmailOnRegister = v);
+        yield return Bool("ServerOption.Auth.RequireEmailCodeForRegistration", "auth", () => auth.RequireEmailCodeForRegistration, v => auth.RequireEmailCodeForRegistration = v);
         yield return Bool("ServerOption.Auth.RequireVerifiedEmailForLogin", "auth", () => auth.RequireVerifiedEmailForLogin, v => auth.RequireVerifiedEmailForLogin = v);
         yield return Text("ServerOption.Auth.EmailVerificationRequiredMessage", "auth", () => auth.EmailVerificationRequiredMessage, v => auth.EmailVerificationRequiredMessage = v, 1, 512);
         yield return Int("ServerOption.Auth.EmailVerificationTokenExpireMinutes", "auth", () => auth.EmailVerificationTokenExpireMinutes, v => auth.EmailVerificationTokenExpireMinutes = v, 1, 525600);
@@ -172,6 +174,16 @@ public static class AdminSettingsRegistry
         yield return Int("AntiAbuse.EmailRateLimitMaxRequests", "antiabuse", () => anti.EmailRateLimitMaxRequests, v => anti.EmailRateLimitMaxRequests = v, 1, 100000);
         yield return Int("AntiAbuse.EmailRateLimitWindowSeconds", "antiabuse", () => anti.EmailRateLimitWindowSeconds, v => anti.EmailRateLimitWindowSeconds = v, 1, 86400);
         yield return Int("AntiAbuse.EmailRateLimitBlockSeconds", "antiabuse", () => anti.EmailRateLimitBlockSeconds, v => anti.EmailRateLimitBlockSeconds = v, 1, 31536000);
+        yield return Bool("RiskControl.Enabled", "antiabuse", () => risk.Enabled, v => risk.Enabled = v);
+        yield return Bool("RiskControl.AutoRestrictBatchCommands", "antiabuse", () => risk.AutoRestrictBatchCommands, v => risk.AutoRestrictBatchCommands = v);
+        yield return Int("RiskControl.RestrictBatchScore", "antiabuse", () => risk.RestrictBatchScore, v => risk.RestrictBatchScore = v, 20, 100);
+        yield return Bool("RiskControl.AutoBanEnabled", "antiabuse", () => risk.AutoBanEnabled, v => risk.AutoBanEnabled = v);
+        yield return Int("RiskControl.AutoBanScore", "antiabuse", () => risk.AutoBanScore, v => risk.AutoBanScore = v, 40, 100);
+        yield return Str("RiskControl.AutoBanDuration", "antiabuse", () => risk.AutoBanDuration, v => risk.AutoBanDuration = v, 0, 32);
+        yield return Bool("RiskControl.AutoBlockDeviceOnCritical", "antiabuse", () => risk.AutoBlockDeviceOnCritical, v => risk.AutoBlockDeviceOnCritical = v);
+        yield return Int("RiskControl.DeviceSharedThreshold", "antiabuse", () => risk.DeviceSharedThreshold, v => risk.DeviceSharedThreshold = v, 2, 50);
+        yield return Int("RiskControl.IpBurstWindowMinutes", "antiabuse", () => risk.IpBurstWindowMinutes, v => risk.IpBurstWindowMinutes = v, 1, 1440);
+        yield return Int("RiskControl.IpBurstThreshold", "antiabuse", () => risk.IpBurstThreshold, v => risk.IpBurstThreshold = v, 2, 100);
 
         // --- email ---
         yield return Bool("Email.Enabled", "email", () => email.Enabled, v => email.Enabled = v);

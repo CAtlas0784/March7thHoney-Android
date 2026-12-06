@@ -5,387 +5,592 @@ public static partial class PlayerConsoleScripts
     private static string QuickView()
     {
         return """
-      // ======================================================= quick actions
-      // Declarative cards over the commands players reach for most. Each card owns its fields and a build()
-      // that turns them into the exact command text, so the preview under the card is always what will run.
-      const QUICK_ICONS = {
-        bag: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h12l-1 9H5z"/><path d="M7.5 7V5.5a2.5 2.5 0 0 1 5 0V7"/></svg>',
-        stack: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3 7 3.5-7 3.5-7-3.5z"/><path d="m3 10.5 7 3.5 7-3.5"/></svg>',
-        user: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7" r="3"/><path d="M4 16.5c0-2.8 2.7-4.5 6-4.5s6 1.7 6 4.5"/></svg>',
-        level: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16h4V9H3zM8 16h4V4H8zM13 16h4v-5h-4z"/></svg>',
-        unlock: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 5.7-1.3"/></svg>',
-        map: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5 7.5 4l5 1.5L17 4v10.5L12.5 16l-5-1.5L3 16z"/><path d="M7.5 4v10.5M12.5 5.5V16"/></svg>',
-        team: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="2.4"/><circle cx="14" cy="8" r="2"/><path d="M2.5 16c0-2.4 2-3.8 4.5-3.8s4.5 1.4 4.5 3.8M13 12.4c2.3.2 4 1.5 4 3.6"/></svg>',
-        flag: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v14M5 4h9l-2 3 2 3H5"/></svg>',
-        clock: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><path d="M10 6v4.3l2.6 1.6"/></svg>',
-        gem: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3 6 4-6 10L4 7z"/><path d="M4 7h12"/></svg>',
-        terminal: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 3 3-3 3M10 12h6"/></svg>',
-        danger: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 17.5 16.5h-15z"/><path d="M10 8v3.5M10 14h.01"/></svg>'
+      // ============================================================ workshop
+      const workshopState = {
+        relicId: "",
+        relicLevel: 15,
+        relicCount: 1,
+        mainAffix: 1,
+        subs: [
+          { id: 8, count: 2 },
+          { id: 9, count: 3 },
+          { id: 7, count: 2 },
+          { id: 5, count: 1 }
+        ],
+        recommendAvatar: "",
+        itemQuery: "",
+        itemCount: 1,
+        itemLevel: 80,
+        itemRank: 5,
+        unlockAvatar: "",
+        autoMaxAvatar: true,
+        bulkKind: "avatar",
+        unlockKind: "mission"
       };
 
-      const quickValues = {};
+      const SUPPLY_PACKS = [
+        { id: 1, count: 16000, key: "ws.pack.hcoin" },
+        { id: 102, count: 100, key: "ws.pack.special_pass" },
+        { id: 101, count: 100, key: "ws.pack.rail_pass" },
+        { id: 2, count: 5000000, key: "ws.pack.scoin" },
+        { id: 211, count: 300, key: "ws.pack.exp_book" },
+        { id: 235, count: 2000, key: "ws.pack.relic_remains" },
+        { id: 236, count: 20, key: "ws.pack.resin" },
+        { id: 237, count: 30, key: "ws.pack.wishful_resin" }
+      ];
 
-      /// Optional "x10"/"l80"/"r5" style suffix — omitted entirely when the field is blank or at its default.
-      function opt(prefix, value, skipWhen) {
-        const text = String(value ?? "").trim();
-        if (!text || text === skipWhen) return "";
-        return ` ${prefix}${text}`;
-      }
-
-      const QUICK_CARDS = [
-        {
-          id: "give", command: "give", icon: QUICK_ICONS.bag, title: "quick.give.title", desc: "quick.give.desc",
-          fields: [
-            { key: "item", type: "picker", section: "Item", label: "quick.give.item", wide: true, required: true },
-            { key: "count", type: "number", label: "quick.give.count", value: "1", min: "1" },
-            { key: "level", type: "number", label: "quick.give.level", placeholder: "1-80" },
-            { key: "rank", type: "number", label: "quick.give.rank", placeholder: "1-5" }
-          ],
-          build: v => `/give ${v.item}${opt("x", v.count, "1")}${opt("l", v.level)}${opt("r", v.rank)}`
-        },
-        {
-          id: "giveall", command: "giveall", icon: QUICK_ICONS.stack, title: "quick.giveall.title", desc: "quick.giveall.desc",
-          fields: [
-            {
-              key: "kind", type: "select", label: "quick.giveall.kind", wide: true, required: true,
-              options: ["avatar", "equipment", "material", "relic", "unlock", "skin", "train", "pet", "path"]
-            },
-            { key: "count", type: "number", label: "quick.give.count", placeholder: "1", when: v => ["material", "pet", "equipment", "relic"].includes(v.kind) },
-            { key: "level", type: "number", label: "quick.give.level", placeholder: "1-80", when: v => ["avatar", "equipment", "relic"].includes(v.kind) },
-            { key: "rank", type: "number", label: "quick.give.rank", placeholder: "1-6", when: v => ["avatar", "equipment"].includes(v.kind) }
-          ],
-          build: v => `/giveall ${v.kind}${opt("r", v.rank)}${opt("l", v.level)}${opt("x", v.count)}`
-        },
-        {
-          id: "avatar", command: "avatar", icon: QUICK_ICONS.user, title: "quick.avatar.title", desc: "quick.avatar.desc",
-          hint: "quick.avatar.all_hint",
-          fields: [
-            {
-              key: "action", type: "select", label: "quick.avatar.action", required: true, value: "get",
-              options: [
-                { value: "get", label: "quick.avatar.get" },
-                { value: "level", label: "quick.avatar.level" },
-                { value: "rank", label: "quick.avatar.rank" },
-                { value: "talent", label: "quick.avatar.talent" }
-              ]
-            },
-            { key: "avatar", type: "picker", section: "Avatar", label: "quick.avatar.id", required: true },
-            { key: "value", type: "number", label: "quick.avatar.value", wide: true, when: v => v.action !== "get", required: v => v.action !== "get" }
-          ],
-          build: v => v.action === "get" ? `/avatar get ${v.avatar}` : `/avatar ${v.action} ${v.avatar} ${v.value}`
-        },
-        {
-          id: "setlevel", command: "setlevel", icon: QUICK_ICONS.level, title: "quick.level.title", desc: "quick.level.desc",
-          fields: [{ key: "level", type: "number", label: "quick.level.value", wide: true, required: true, min: "1", max: "70", placeholder: "70" }],
-          build: v => `/setlevel ${v.level}`
-        },
-        {
-          id: "unlockall", command: "unlockall", icon: QUICK_ICONS.unlock, title: "quick.unlock.title", desc: "quick.unlock.desc",
-          fields: [{
-            key: "kind", type: "select", label: "quick.unlock.kind", wide: true, required: true,
-            options: ["mission", "quest", "tutorial", "rogue", "challenge", "grid"]
-          }],
-          build: v => `/unlockall ${v.kind}`
-        },
-        {
-          id: "scene", command: "scene", icon: QUICK_ICONS.map, title: "quick.scene.title", desc: "quick.scene.desc",
-          fields: [
-            {
-              key: "action", type: "select", label: "quick.scene.action", required: true, value: "change",
-              options: ["change", "reload", "unlockall", "reset", "cur", "near"]
-            },
-            { key: "value", type: "number", label: "quick.scene.entry", when: v => v.action === "change" || v.action === "reset", required: v => v.action === "change" || v.action === "reset" }
-          ],
-          build: v => (v.action === "change" || v.action === "reset") ? `/scene ${v.action} ${v.value}` : `/scene ${v.action}`
-        },
-        {
-          id: "lineup", command: "lineup", icon: QUICK_ICONS.team, title: "quick.lineup.title", desc: "quick.lineup.desc",
-          fields: [
-            { key: "action", type: "select", label: "quick.avatar.action", required: true, value: "heal", options: ["heal", "mp"] },
-            { key: "amount", type: "number", label: "quick.avatar.value", placeholder: "2", when: v => v.action === "mp" }
-          ],
-          build: v => v.action === "mp" ? `/lineup mp${opt("", v.amount)}` : "/lineup heal"
-        },
-        {
-          id: "mission", command: "mission", icon: QUICK_ICONS.flag, title: "quick.mission.title", desc: "quick.mission.desc",
-          fields: [
-            { key: "action", type: "select", label: "quick.avatar.action", required: true, value: "repair", options: ["repair", "running", "finish", "finishmain", "reaccept", "goto"] },
-            { key: "id", type: "picker", section: "MainMission", label: "quick.avatar.value", wide: true, when: v => !["repair", "running"].includes(v.action), required: v => !["repair", "running"].includes(v.action) }
-          ],
-          build: v => ["repair", "running"].includes(v.action) ? `/mission ${v.action}` : `/mission ${v.action} ${v.id}`
-        },
-        {
-          id: "faketime", command: "faketime", icon: QUICK_ICONS.clock, title: "quick.faketime.title", desc: "quick.faketime.desc",
-          fields: [{ key: "date", type: "text", label: "quick.faketime.date", wide: true, required: true, placeholder: "2026-08-17 / off" }],
-          build: v => `/faketime ${v.date}`
-        },
-        {
-          id: "relic", command: "relic", icon: QUICK_ICONS.gem, title: "quick.relic.title", desc: "quick.relic.desc",
-          fields: [{ key: "args", type: "text", label: "quick.relic.args", wide: true, required: true, mono: true, placeholder: "61011 31101 63103:6 63203:6 63303:6 63403:6 l15" }],
-          build: v => `/relic ${v.args}`
-        },
-        {
-          id: "raw", icon: QUICK_ICONS.terminal, title: "quick.raw.title", desc: "quick.raw.desc",
-          fields: [{ key: "command", type: "text", label: "quick.raw.title", wide: true, required: true, mono: true, placeholder: "/help" }],
-          build: v => v.command.startsWith("/") ? v.command : `/${v.command}`
-        }
+      const SUB_PRESETS = [
+        { key: "ws.preset.crit_atk", props: ["CriticalChanceBase", "CriticalDamageBase", "SpeedDelta", "AttackAddedRatio"], rolls: [2, 3, 2, 2] },
+        { key: "ws.preset.crit_hp", props: ["CriticalChanceBase", "CriticalDamageBase", "SpeedDelta", "HPAddedRatio"], rolls: [2, 3, 2, 2] },
+        { key: "ws.preset.break_spd", props: ["SpeedDelta", "BreakDamageAddedRatioBase", "AttackAddedRatio", "StatusResistanceBase"], rolls: [3, 4, 1, 1] },
+        { key: "ws.preset.support_spd", props: ["SpeedDelta", "StatusResistanceBase", "HPAddedRatio", "DefenceAddedRatio"], rolls: [4, 2, 2, 1] }
       ];
 
       registerView({
-        id: "quick",
+        id: "workshop",
         async load() {
-          // Ids are typed as names in the pickers, so the handbook has to be there before the first render.
-          await handbook.ensureDefault();
+          await Promise.all([ensureGameData(), handbook.ensureDefault()]);
+          if (!workshopState.relicId) {
+            const firstPiece = state.gameData?.relics?.[0];
+            if (firstPiece) {
+              workshopState.relicId = String(firstPiece.relic_id);
+              syncMainForRelic(firstPiece.relic_id);
+            }
+          }
         },
         render(root) {
-          renderQuick(root);
+          renderWorkshop(root);
         }
       });
 
-      function quickCards() {
-        return QUICK_CARDS.filter(card => !card.command || commandModel.resolve(card.command));
+      function inferRelicSlot(relicId) {
+        const id = Number(relicId);
+        const piece = (state.gameData?.relics || []).find(r => r.relic_id === id);
+        if (piece) return piece.slot;
+        // Standard HSR 5-star relic ID convention: 61xxx4..63xxx6 where last digit 1..6 is slot!
+        if (id >= 30000 && id <= 69999) {
+          const last = id % 10;
+          if (last >= 1 && last <= 6) return last;
+        }
+        return 3;
       }
 
-      function renderQuick(root) {
-        const cards = quickCards();
+      function mainGroupForRelic(relicId) {
+        const id = Number(relicId);
+        const gd = state.gameData || {};
+        const piece = (gd.relics || []).find(r => r.relic_id === id);
+        if (piece && gd.main_groups?.[String(piece.main_group)]) {
+          return gd.main_groups[String(piece.main_group)];
+        }
+        const slot = inferRelicSlot(id);
+        return gd.main_groups?.[`5${slot}`] || Object.values(gd.main_groups || {})[0] || [];
+      }
+
+      function subGroupForRelic(relicId) {
+        const id = Number(relicId);
+        const gd = state.gameData || {};
+        const piece = (gd.relics || []).find(r => r.relic_id === id);
+        if (piece && gd.sub_groups?.[String(piece.sub_group)]) {
+          return gd.sub_groups[String(piece.sub_group)];
+        }
+        return gd.sub_groups?.["5"] || Object.values(gd.sub_groups || {})[0] || [];
+      }
+
+      function syncMainForRelic(relicId) {
+        const mains = mainGroupForRelic(relicId);
+        if (mains.length && !mains.some(m => m.id === Number(workshopState.mainAffix))) {
+          const preferred = mains.find(m => ["CriticalChanceBase", "SpeedDelta", "SPRatioBase"].includes(m.prop)) || mains[0];
+          workshopState.mainAffix = preferred.id;
+        }
+      }
+
+      function buildRelicCommandText() {
+        const id = handbook.resolveId("Item", workshopState.relicId);
+        if (!id || !/^\d+$/.test(id)) return "";
+        const subs = workshopState.subs.filter(s => s.id > 0 && s.count > 0).slice(0, 4);
+        const parts = [`/relic ${id}`, String(workshopState.mainAffix || 1)];
+        for (const s of subs) parts.push(`${s.id}:${s.count}`);
+        parts.push(`l${clamp(Number(workshopState.relicLevel) || 0, 0, 15)}`);
+        const cnt = clamp(Number(workshopState.relicCount) || 1, 1, 20);
+        if (cnt > 1) parts.push(`x${cnt}`);
+        return parts.join(" ");
+      }
+
+      function renderWorkshop(root) {
+        const online = Boolean(state.player?.online);
+        const canRelic = commandModel.allowed("relic");
+        const canGive = commandModel.allowed("give");
+        const canAvatar = commandModel.allowed("avatar");
+        const canGiveAll = commandModel.allowed("giveall");
+        const canUnlock = commandModel.allowed("unlockall");
+        const gd = state.gameData || {};
+
         root.innerHTML = String(html`
-          ${state.player?.online ? "" : html`<div class="notice warn">${t("shell.offline_hint")}</div>`}
-          <section class="panel">
-            <div class="panel-head">
-              <div>
-                <h3>${t("quick.title")}</h3>
-                <div class="muted small">${t("quick.subtitle")}</div>
-              </div>
-              ${chip(t("shell.level", { level: state.player?.level ?? 0 }), "subtle")}
-            </div>
-            <div class="panel-body">
-              ${cards.length ? html`<div class="quick-grid">${cards.map(card => renderQuickCard(card))}</div>`
-                : emptyState(t("quick.no_permission"))}
-            </div>
-          </section>
-          ${renderResetCard()}`);
+          ${online ? "" : html`<div class="notice">${t("ws.offline_note")}</div>`}
 
-        bindQuickCards(root);
+          <div class="split">
+            <section class="panel" id="ws-relic-panel">
+              ${renderRelicStudio()}
+            </section>
+
+            <div class="stack">
+              <section class="panel">
+                <div class="panel-head">
+                  <h3>${t("ws.supply_title")}</h3>
+                  ${canGive ? "" : chip(t("common.locked"), "warn")}
+                </div>
+                <div class="panel-body stack">
+                  <div class="supply-grid">
+                    ${SUPPLY_PACKS.map(pack => html`
+                      <button type="button" class="supply-btn" data-supply-id="${pack.id}" data-supply-cnt="${pack.count}" ${canGive && online ? "" : "disabled"}>
+                        <span>${t(pack.key)}</span>
+                        <span class="mono muted">×${fmtNum(pack.count)}</span>
+                      </button>`)}
+                  </div>
+
+                  <div style="border-top:1px solid var(--line);padding-top:12px" class="stack">
+                    <div class="grid two">
+                      <label class="field" style="grid-column:1/-1">
+                        <span>${t("quick.give.item")}</span>
+                        <div class="picker">
+                          <input id="ws-item-input" type="text" autocomplete="off" spellcheck="false" value="${workshopState.itemQuery}" placeholder="${t("ws.item_placeholder")}">
+                          <div id="ws-item-list" class="picker-list hidden"></div>
+                        </div>
+                      </label>
+                      <label class="field">
+                        <span>${t("quick.give.count")}</span>
+                        <input id="ws-item-count" type="number" min="1" max="9999999" value="${workshopState.itemCount}">
+                      </label>
+                      <div class="input-row">
+                        <label class="field">
+                          <span>${t("quick.give.level")}</span>
+                          <input id="ws-item-lv" type="number" min="1" max="80" value="${workshopState.itemLevel}">
+                        </label>
+                        <label class="field">
+                          <span>${t("quick.give.rank")}</span>
+                          <input id="ws-item-rk" type="number" min="1" max="5" value="${workshopState.itemRank}">
+                        </label>
+                      </div>
+                    </div>
+                    <div class="row">
+                      <button class="btn primary small" type="button" id="ws-give-run" ${canGive && online ? "" : "disabled"}>${t("ws.grant_item")}</button>
+                      <button class="btn ghost small" type="button" id="ws-give-console">${t("common.insert")}</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-head">
+                  <h3>${t("ws.progression_title")}</h3>
+                </div>
+                <div class="panel-body stack">
+                  <div class="stack">
+                    <label class="field">
+                      <span>${t("ws.unlock_avatar")}</span>
+                      <div class="input-row">
+                        <div class="picker grow">
+                          <input id="ws-av-input" type="text" autocomplete="off" spellcheck="false" value="${workshopState.unlockAvatar}" placeholder="${t("ws.avatar_placeholder")}">
+                          <div id="ws-av-list" class="picker-list hidden"></div>
+                        </div>
+                        <button class="btn primary small" type="button" id="ws-av-run" ${canAvatar && online ? "" : "disabled"}>${t("handbook.to_avatar")}</button>
+                      </div>
+                    </label>
+                    <label class="remember">
+                      <input id="ws-av-automax" type="checkbox" ${workshopState.autoMaxAvatar ? "checked" : ""}>
+                      <span>${t("ws.avatar_automax")}</span>
+                    </label>
+                  </div>
+
+                  <div class="grid two" style="border-top:1px solid var(--line);padding-top:12px">
+                    <div class="field">
+                      <span>${t("quick.giveall.title")}</span>
+                      <div class="input-row">
+                        <select id="ws-bulk-kind">
+                          ${["avatar", "equipment", "material", "relic", "pet", "skin", "path"].map(k => option(k, k, workshopState.bulkKind))}
+                        </select>
+                        <button class="btn ghost small" type="button" id="ws-bulk-run" ${canGiveAll && online ? "" : "disabled"}>${t("common.run")}</button>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <span>${t("quick.unlock.title")}</span>
+                      <div class="input-row">
+                        <select id="ws-unlock-kind">
+                          ${["mission", "quest", "tutorial", "rogue", "challenge", "grid"].map(k => option(k, k, workshopState.unlockKind))}
+                        </select>
+                        <button class="btn ghost small" type="button" id="ws-unlock-run" ${canUnlock && online ? "" : "disabled"}>${t("common.run")}</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>`);
+
+        bindRelicStudio($("#ws-relic-panel", root));
+        bindSupplyAndProgression(root);
       }
 
-      function renderQuickCard(card) {
-        const command = card.command ? commandModel.resolve(card.command) : null;
-        const allowed = !command || command.allowed;
-        const values = quickCardValues(card);
+      function renderRelicStudio() {
+        const canRelic = commandModel.allowed("relic");
+        const online = Boolean(state.player?.online);
+        const gd = state.gameData || {};
+        const canCraftNow = canRelic && (online || gd.has_resource_tables);
+        const resolvedId = handbook.resolveId("Item", workshopState.relicId);
+        const slot = inferRelicSlot(resolvedId);
+        const mains = mainGroupForRelic(resolvedId);
+        const subs = subGroupForRelic(resolvedId);
+        const selectedMap = new Map(workshopState.subs.map(s => [Number(s.id), Number(s.count)]));
+        const totalRolls = workshopState.subs.reduce((sum, s) => sum + (Number(s.count) || 0), 0);
+        const pieceName = handbook.name("Item", resolvedId) ||
+          (gd.relics || []).find(r => String(r.relic_id) === String(resolvedId))?.name || "";
+
         return html`
-          <article class="quick-card ${allowed ? "" : "locked"}" data-quick-card="${card.id}">
-            <div class="quick-head">
-              <h3><span class="quick-icon">${raw(card.icon || "")}</span>${t(card.title)}</h3>
-              ${allowed ? "" : chip(t("common.locked"), "warn")}
+          <div class="panel-head">
+            <div>
+              <h3>${t("ws.relic_title")}</h3>
             </div>
-            <p class="muted small">${t(card.desc)}</p>
-            ${card.hint ? html`<p class="muted small">${t(card.hint)}</p>` : ""}
-            <div class="quick-fields">${visibleFields(card, values).map(field => renderQuickField(card, field, values))}</div>
-            <div class="quick-preview">
-              <code data-quick-preview="${card.id}">${quickCommand(card, values) || "—"}</code>
-              <button class="btn ghost small" type="button" data-quick-copy="${card.id}">${t("common.copy")}</button>
+            <div class="row">
+              ${chip(t(`ws.slot.${slot}`), "accent")}
+              ${canRelic ? "" : chip(t("common.locked"), "warn")}
             </div>
-            <div class="quick-actions">
-              <button class="btn primary small" type="button" data-quick-run="${card.id}" ${allowed ? "" : "disabled"}>${t("common.run")}</button>
-              <button class="btn ghost small" type="button" data-quick-send="${card.id}">${t("common.insert")}</button>
-              ${allowed ? "" : html`<span class="muted small">${t("quick.locked_hint", { role: state.player?.role || "" })}</span>`}
-            </div>
-          </article>`;
-      }
+          </div>
+          <div class="panel-body stack">
+            ${(gd.recommendations || []).length ? html`
+              <label class="field">
+                <span>${t("ws.rec_avatar")}</span>
+                <div class="input-row">
+                  <div class="picker grow">
+                    <input id="rl-rec-av" type="text" autocomplete="off" spellcheck="false" value="${workshopState.recommendAvatar}" placeholder="${t("ws.rec_placeholder")}">
+                    <div id="rl-rec-list" class="picker-list hidden"></div>
+                  </div>
+                  <button class="btn ghost small" type="button" id="rl-craft-set6" ${canCraftNow ? "" : "disabled"}>${t("ws.craft_set6")}</button>
+                </div>
+              </label>` : ""}
 
-      function renderQuickField(card, field, values) {
-        const value = values[field.key] ?? "";
-        const label = hasTranslation(field.label) ? t(field.label) : field.label;
-        const control = (() => {
-          switch (field.type) {
-            case "select":
-              return html`<select data-quick-field="${field.key}">${(field.options || []).map(item => {
-                const optionValue = typeof item === "string" ? item : item.value;
-                const optionLabel = typeof item === "string" ? item : (hasTranslation(item.label) ? t(item.label) : item.label);
-                return option(optionValue, optionLabel, value);
-              })}</select>`;
-            case "number":
-              return html`<input type="number" data-quick-field="${field.key}" value="${value}"
-                            ${field.min ? `min="${field.min}"` : ""} ${field.max ? `max="${field.max}"` : ""}
-                            placeholder="${field.placeholder || ""}">`;
-            case "picker":
-              return html`
+            <div class="grid two">
+              <label class="field" style="grid-column:1/-1">
+                <span>${t("ws.relic_piece")} ${pieceName ? html`<strong class="muted">· ${pieceName}</strong>` : ""}</span>
                 <div class="picker">
-                  <input type="text" class="${field.mono ? "mono" : ""}" data-quick-field="${field.key}"
-                         data-picker-section="${field.section}" autocomplete="off" spellcheck="false"
-                         value="${value}" placeholder="${field.placeholder || ""}">
-                  <div class="picker-list hidden" data-picker-list="${field.key}"></div>
-                </div>`;
-            default:
-              return html`<input type="text" class="${field.mono ? "mono" : ""}" data-quick-field="${field.key}"
-                            value="${value}" placeholder="${field.placeholder || ""}">`;
+                  <input id="rl-piece" type="text" autocomplete="off" spellcheck="false" value="${workshopState.relicId}" placeholder="${t("ws.relic_placeholder")}">
+                  <div id="rl-piece-list" class="picker-list hidden"></div>
+                </div>
+              </label>
+
+              <label class="field">
+                <span>${t("ws.main_stat")}</span>
+                <select id="rl-main">
+                  ${mains.map(m => option(m.id, `${propLabel(m.prop)} (#${m.id})`, workshopState.mainAffix))}
+                </select>
+              </label>
+
+              <div class="input-row">
+                <label class="field">
+                  <span>${t("quick.give.level")}</span>
+                  <input id="rl-level" type="number" min="0" max="15" value="${workshopState.relicLevel}">
+                </label>
+                <label class="field">
+                  <span>${t("quick.give.count")}</span>
+                  <input id="rl-count" type="number" min="1" max="20" value="${workshopState.relicCount}">
+                </label>
+              </div>
+            </div>
+
+            <div class="stack" style="gap:8px">
+              <div class="row space-between">
+                <span class="small muted">${t("ws.sub_stats", { selected: workshopState.subs.length, rolls: totalRolls })}</span>
+                <div class="chip-list">
+                  ${SUB_PRESETS.map((p, idx) => html`
+                    <button type="button" class="chip clickable" data-sub-preset="${idx}">${t(p.key)}</button>`)}
+                </div>
+              </div>
+
+              <div class="sub-grid">
+                ${subs.map(s => {
+                  const rolls = selectedMap.get(s.id) || 0;
+                  return html`
+                    <div class="sub-row ${rolls > 0 ? "selected" : ""}">
+                      <span>${propLabel(s.prop)}</span>
+                      <div class="stepper">
+                        <button type="button" data-sub-dec="${s.id}" ${rolls <= 0 ? "disabled" : ""}>-</button>
+                        <span>${rolls}</span>
+                        <button type="button" data-sub-inc="${s.id}" ${(rolls === 0 && workshopState.subs.length >= 4) || rolls >= 6 ? "disabled" : ""}>+</button>
+                      </div>
+                    </div>`;
+                })}
+              </div>
+            </div>
+
+            <div class="quick-preview">
+              <code id="rl-preview">${buildRelicCommandText() || "—"}</code>
+              <button class="btn ghost small" type="button" id="rl-copy">${t("common.copy")}</button>
+            </div>
+
+            <div class="row">
+              <button class="btn primary" type="button" id="rl-craft" ${canCraftNow ? "" : "disabled"}>${t("ws.craft_btn")}</button>
+              <button class="btn ghost" type="button" id="rl-to-console">${t("common.insert")}</button>
+            </div>
+          </div>`;
+      }
+
+      function bindRelicStudio(panel) {
+        if (!panel) return;
+        const repaint = () => {
+          panel.innerHTML = String(renderRelicStudio());
+          bindRelicStudio(panel);
+        };
+
+        // Relic piece picker: combines GameData relic table if loaded, otherwise Handbook Item 61000..69999
+        const pieceInput = $("#rl-piece", panel);
+        const pieceList = $("#rl-piece-list", panel);
+        if (pieceInput && pieceList) {
+          const searchPieces = query => {
+            const q = String(query || "").trim().toLowerCase();
+            const gdRelics = state.gameData?.relics || [];
+            if (gdRelics.length) {
+              return gdRelics
+                .map(r => ({ id: r.relic_id, text: r.name || handbook.name("Item", r.relic_id) || `Set ${r.set_id} · ${t(`ws.slot.${r.slot}`)}` }))
+                .filter(e => !q || String(e.id).startsWith(q) || e.text.toLowerCase().includes(q))
+                .slice(0, 30);
+            }
+            return handbook.search("Item", q, 30, entry => entry.id >= 61000 && entry.id <= 69999);
+          };
+
+          const paintPieces = () => {
+            const matches = searchPieces(pieceInput.value);
+            if (!matches.length) { pieceList.classList.add("hidden"); return; }
+            pieceList.classList.remove("hidden");
+            pieceList.innerHTML = String(html`${matches.map(e => html`
+              <button type="button" class="picker-item" data-pick="${e.id}">
+                <span class="id">${e.id}</span><span class="name">${e.text}</span>
+              </button>`)}`);
+            on(pieceList, "[data-pick]", "mousedown", ev => {
+              ev.preventDefault();
+              workshopState.relicId = ev.currentTarget.dataset.pick;
+              syncMainForRelic(workshopState.relicId);
+              pieceList.classList.add("hidden");
+              repaint();
+            });
+          };
+
+          pieceInput.addEventListener("focus", paintPieces);
+          pieceInput.addEventListener("input", () => {
+            workshopState.relicId = pieceInput.value;
+            paintPieces();
+            const preview = $("#rl-preview", panel);
+            if (preview) preview.textContent = buildRelicCommandText() || "—";
+          });
+          pieceInput.addEventListener("change", () => {
+            syncMainForRelic(handbook.resolveId("Item", pieceInput.value));
+            repaint();
+          });
+          pieceInput.addEventListener("blur", () => setTimeout(() => pieceList.classList.add("hidden"), 140));
+        }
+
+        bindInputPicker(panel, "#rl-rec-av", "#rl-rec-list", "Avatar", null, pickedId => {
+          workshopState.recommendAvatar = pickedId;
+          applyRecommendedPreview(Number(pickedId));
+          repaint();
+        });
+
+        $("#rl-main", panel)?.addEventListener("change", ev => {
+          workshopState.mainAffix = Number(ev.currentTarget.value);
+          const preview = $("#rl-preview", panel);
+          if (preview) preview.textContent = buildRelicCommandText() || "—";
+        });
+        $("#rl-level", panel)?.addEventListener("input", ev => {
+          workshopState.relicLevel = clamp(Number(ev.currentTarget.value) || 0, 0, 15);
+          const preview = $("#rl-preview", panel);
+          if (preview) preview.textContent = buildRelicCommandText() || "—";
+        });
+        $("#rl-count", panel)?.addEventListener("input", ev => {
+          workshopState.relicCount = clamp(Number(ev.currentTarget.value) || 1, 1, 20);
+          const preview = $("#rl-preview", panel);
+          if (preview) preview.textContent = buildRelicCommandText() || "—";
+        });
+
+        on(panel, "[data-sub-preset]", "click", ev => {
+          const preset = SUB_PRESETS[Number(ev.currentTarget.dataset.subPreset)];
+          if (!preset) return;
+          const subs = subGroupForRelic(handbook.resolveId("Item", workshopState.relicId));
+          const next = [];
+          preset.props.forEach((prop, idx) => {
+            const found = subs.find(s => s.prop === prop);
+            if (found) next.push({ id: found.id, count: preset.rolls[idx] || 2 });
+          });
+          workshopState.subs = next;
+          repaint();
+        });
+
+        on(panel, "[data-sub-inc]", "click", ev => {
+          const id = Number(ev.currentTarget.dataset.subInc);
+          const existing = workshopState.subs.find(s => s.id === id);
+          if (existing) existing.count = Math.min(6, existing.count + 1);
+          else if (workshopState.subs.length < 4) workshopState.subs.push({ id, count: 1 });
+          repaint();
+        });
+
+        on(panel, "[data-sub-dec]", "click", ev => {
+          const id = Number(ev.currentTarget.dataset.subDec);
+          const idx = workshopState.subs.findIndex(s => s.id === id);
+          if (idx >= 0) {
+            workshopState.subs[idx].count--;
+            if (workshopState.subs[idx].count <= 0) workshopState.subs.splice(idx, 1);
           }
-        })();
+          repaint();
+        });
 
-        const resolved = field.type === "picker" && value ? handbook.name(field.section, handbook.resolveId(field.section, value)) : "";
-        return html`
-          <label class="field ${field.wide ? "wide" : ""}">
-            <span>${label}</span>
-            ${control}
-            ${resolved ? html`<span class="muted small">${resolved}</span>` : ""}
-          </label>`;
-      }
+        $("#rl-copy", panel)?.addEventListener("click", () => {
+          const cmd = buildRelicCommandText();
+          if (cmd) copyText(cmd);
+        });
+        $("#rl-to-console", panel)?.addEventListener("click", () => {
+          const cmd = buildRelicCommandText();
+          if (!cmd) { toast(t("ws.pick_relic_first"), "bad"); return; }
+          sendToConsole(cmd);
+        });
 
-      function renderResetCard() {
-        return html`
-          <article class="quick-card danger-card">
-            <div class="quick-head">
-              <h3><span class="quick-icon">${raw(QUICK_ICONS.danger)}</span>${t("quick.reset.title")}</h3>
-            </div>
-            <p class="muted small">${t("quick.reset.desc")}</p>
-            <div class="quick-actions">
-              <button class="btn danger small" type="button" id="quick-reset">${t("quick.reset.run")}</button>
-            </div>
-          </article>`;
-      }
+        $("#rl-craft", panel)?.addEventListener("click", async ev => {
+          const id = handbook.resolveId("Item", workshopState.relicId);
+          if (!id || !/^\d+$/.test(id)) { toast(t("ws.pick_relic_first"), "bad"); return; }
+          const subs = workshopState.subs.filter(s => s.id > 0 && s.count > 0).map(s => `${s.id}:${s.count}`).join(" ");
+          await run(ev.currentTarget, async () => {
+            const res = await api("/player/craft-relic", {
+              relic_id: id,
+              level: String(workshopState.relicLevel),
+              count: String(workshopState.relicCount),
+              main_affix: String(workshopState.mainAffix),
+              subs
+            });
+            pushConsoleEntry(buildRelicCommandText(), res.output || "OK", true);
+            state.profile = null;
+            return res;
+          }, r => r.output || t("ws.crafted"));
+        });
 
-      // -------------------------------------------------------------- values
-      function quickCardValues(card) {
-        const values = {};
-        for (const field of card.fields || []) {
-          const stored = quickValues[`${card.id}.${field.key}`];
-          values[field.key] = stored !== undefined ? stored : (field.value ?? defaultFieldValue(field));
-        }
-        return values;
-      }
-
-      /// A <select> always shows its first option, so the state has to start there too or the preview
-      /// would claim the card is incomplete while the player is looking at a valid choice.
-      function defaultFieldValue(field) {
-        if (field.type !== "select") return "";
-        const first = (field.options || [])[0];
-        return first === undefined ? "" : (typeof first === "string" ? first : first.value);
-      }
-
-      function visibleFields(card, values) {
-        return (card.fields || []).filter(field => !field.when || field.when(values));
-      }
-
-      function isRequired(field, values) {
-        return typeof field.required === "function" ? field.required(values) : Boolean(field.required);
-      }
-
-      /// Resolves picker fields (name -> id) and returns "" when a required field is still empty.
-      function quickCommand(card, values) {
-        const resolved = { ...values };
-        for (const field of visibleFields(card, values)) {
-          const value = String(resolved[field.key] ?? "").trim();
-          if (field.type === "picker") resolved[field.key] = handbook.resolveId(field.section, value);
-          else resolved[field.key] = value;
-          if (isRequired(field, values) && !String(resolved[field.key] || "").length) return "";
-        }
-        try {
-          return String(card.build(resolved) || "").replace(/\s+/g, " ").trim();
-        } catch {
-          return "";
-        }
-      }
-
-      function refreshQuickCard(cardId, root) {
-        const card = QUICK_CARDS.find(item => item.id === cardId);
-        const host = $(`[data-quick-card="${cardId}"]`, root);
-        if (!card || !host) return;
-        host.outerHTML = String(renderQuickCard(card));
-        bindQuickCards(root);
-      }
-
-      function updateQuickPreview(cardId, root) {
-        const card = QUICK_CARDS.find(item => item.id === cardId);
-        if (!card) return;
-        const preview = $(`[data-quick-preview="${cardId}"]`, root);
-        if (preview) preview.textContent = quickCommand(card, quickCardValues(card)) || "—";
-      }
-
-      // ------------------------------------------------------------- binding
-      function bindQuickCards(root) {
-        for (const host of $$("[data-quick-card]", root)) {
-          const cardId = host.dataset.quickCard;
-          const card = QUICK_CARDS.find(item => item.id === cardId);
-          if (!card) continue;
-
-          on(host, "[data-quick-field]", "input", event => {
-            const key = event.currentTarget.dataset.quickField;
-            quickValues[`${cardId}.${key}`] = event.currentTarget.value;
-            updateQuickPreview(cardId, root);
-            if (event.currentTarget.dataset.pickerSection) renderPicker(host, cardId, event.currentTarget);
-          });
-          // A select can switch which fields apply, so it rebuilds the card; text inputs never do,
-          // because replacing a live input would drop focus and IME composition mid-word.
-          on(host, "select[data-quick-field]", "change", event => {
-            quickValues[`${cardId}.${event.currentTarget.dataset.quickField}`] = event.currentTarget.value;
-            refreshQuickCard(cardId, root);
-          });
-          on(host, "[data-picker-section]", "focus", event => renderPicker(host, cardId, event.currentTarget));
-          on(host, "[data-picker-section]", "blur", event => {
-            const list = $(`[data-picker-list="${event.currentTarget.dataset.quickField}"]`, host);
-            setTimeout(() => list?.classList.add("hidden"), 150);
-          });
-
-          on(host, "[data-quick-copy]", "click", () => {
-            const command = quickCommand(card, quickCardValues(card));
-            if (command) copyText(command);
-          });
-          on(host, "[data-quick-send]", "click", () => {
-            const command = quickCommand(card, quickCardValues(card));
-            if (!command) { toast(t("console.empty"), "bad"); return; }
-            sendToConsole(command);
-          });
-          on(host, "[data-quick-run]", "click", async event => {
-            const command = quickCommand(card, quickCardValues(card));
-            if (!command) { toast(t("console.empty"), "bad"); return; }
-            const result = await execute(command, event.currentTarget);
-            if (result) toast(result.output || t("console.no_result"), "good");
-          });
-        }
-
-        const reset = $("#quick-reset", root);
-        if (reset) reset.addEventListener("click", () => selfReset(reset));
-      }
-
-      function renderPicker(host, cardId, input) {
-        const section = input.dataset.pickerSection;
-        const list = $(`[data-picker-list="${input.dataset.quickField}"]`, host);
-        if (!list) return;
-        const matches = handbook.search(section, input.value, 30);
-        if (!matches.length) {
-          list.classList.add("hidden");
-          list.innerHTML = "";
-          return;
-        }
-        list.classList.remove("hidden");
-        list.innerHTML = String(html`${matches.map(entry => html`
-          <button type="button" class="picker-item" data-pick="${entry.id}">
-            <span class="id">${entry.id}</span><span class="name">${entry.text}</span>
-          </button>`)}`);
-        on(list, "[data-pick]", "mousedown", event => {
-          event.preventDefault();
-          input.value = event.currentTarget.dataset.pick;
-          quickValues[`${cardId}.${input.dataset.quickField}`] = input.value;
-          list.classList.add("hidden");
-          refreshQuickCard(cardId, els.viewRoot);
+        $("#rl-craft-set6", panel)?.addEventListener("click", async ev => {
+          const avId = Number(handbook.resolveId("Avatar", $("#rl-rec-av", panel)?.value || workshopState.recommendAvatar));
+          const rec = (state.gameData?.recommendations || []).find(r => r.avatar_id === avId);
+          if (!rec) { toast(t("ws.no_rec_for_avatar"), "bad"); return; }
+          await run(ev.currentTarget, async () => {
+            let crafted = 0;
+            for (let slot = 1; slot <= 6; slot++) {
+              const targetSet = slot <= 4 ? rec.set4_id : rec.set2_id;
+              const piece = (state.gameData?.relics || []).find(p => p.set_id === targetSet && p.slot === slot);
+              if (!piece) continue;
+              const mains = mainGroupForRelic(piece.relic_id);
+              const wantProp = rec.slot_props?.[String(slot)];
+              const mainObj = mains.find(m => m.prop === wantProp) || mains[0];
+              const subPool = subGroupForRelic(piece.relic_id);
+              const chosenSubs = (rec.sub_props || [])
+                .filter(sp => sp !== mainObj?.prop)
+                .map(sp => subPool.find(s => s.prop === sp))
+                .filter(Boolean)
+                .slice(0, 4)
+                .map((s, idx) => `${s.id}:${idx < 2 ? 3 : 2}`)
+                .join(" ");
+              await api("/player/craft-relic", {
+                relic_id: String(piece.relic_id),
+                level: "15",
+                count: "1",
+                main_affix: String(mainObj?.id || 1),
+                subs: chosenSubs
+              });
+              crafted++;
+            }
+            state.profile = null;
+            return crafted;
+          }, cnt => t("ws.crafted_set", { count: cnt }));
         });
       }
 
-      async function selfReset(button) {
-        const uid = state.player?.uid ?? "";
-        if (!await confirmDialog({
-          title: t("quick.reset.title"),
-          message: t("quick.reset.confirm", { uid }),
-          confirmLabel: t("quick.reset.run"),
-          danger: true
-        })) return;
+      function applyRecommendedPreview(avatarId) {
+        const rec = (state.gameData?.recommendations || []).find(r => r.avatar_id === avatarId);
+        if (!rec) return;
+        const bodyPiece = (state.gameData?.relics || []).find(p => p.set_id === rec.set4_id && p.slot === 3)
+          || (state.gameData?.relics || []).find(p => p.set_id === rec.set4_id);
+        if (!bodyPiece) return;
+        workshopState.relicId = String(bodyPiece.relic_id);
+        const mains = mainGroupForRelic(bodyPiece.relic_id);
+        const wantMain = rec.slot_props?.[String(bodyPiece.slot)];
+        workshopState.mainAffix = (mains.find(m => m.prop === wantMain) || mains[0])?.id || 1;
+        const subPool = subGroupForRelic(bodyPiece.relic_id);
+        const subs = (rec.sub_props || [])
+          .map(sp => subPool.find(s => s.prop === sp))
+          .filter(Boolean)
+          .slice(0, 4)
+          .map((s, idx) => ({ id: s.id, count: idx < 2 ? 3 : 2 }));
+        if (subs.length) workshopState.subs = subs;
+      }
 
-        await run(button, async () => {
-          const payload = await api("/player/self-reset", { confirm: "true" });
-          pushConsoleEntry("/player/self-reset", payload.output || t("quick.reset.done"), true);
-          clearSession(false);
-          return payload;
-        }, t("quick.reset.done"));
+      function bindSupplyAndProgression(root) {
+        on(root, "[data-supply-id]", "click", async ev => {
+          const id = ev.currentTarget.dataset.supplyId;
+          const cnt = ev.currentTarget.dataset.supplyCnt;
+          const res = await execute(`/give ${id} x${cnt}`, ev.currentTarget);
+          if (res) toast(res.output || t("common.done"), "good");
+        });
+
+        bindInputPicker(root, "#ws-item-input", "#ws-item-list", "Item", null, picked => {
+          workshopState.itemQuery = picked;
+        });
+        $("#ws-item-input", root)?.addEventListener("input", ev => { workshopState.itemQuery = ev.currentTarget.value; });
+        $("#ws-item-count", root)?.addEventListener("input", ev => { workshopState.itemCount = ev.currentTarget.value; });
+        $("#ws-item-lv", root)?.addEventListener("input", ev => { workshopState.itemLevel = ev.currentTarget.value; });
+        $("#ws-item-rk", root)?.addEventListener("input", ev => { workshopState.itemRank = ev.currentTarget.value; });
+
+        const buildGiveCmd = () => {
+          const id = handbook.resolveId("Item", workshopState.itemQuery);
+          if (!id) return "";
+          const cnt = Number(workshopState.itemCount) || 1;
+          const lv = Number(workshopState.itemLevel) || 1;
+          const rk = Number(workshopState.itemRank) || 1;
+          return `/give ${id}${cnt > 1 ? ` x${cnt}` : ""}${lv > 1 ? ` l${lv}` : ""}${rk > 1 ? ` r${rk}` : ""}`;
+        };
+
+        $("#ws-give-run", root)?.addEventListener("click", async ev => {
+          const cmd = buildGiveCmd();
+          if (!cmd) { toast(t("console.empty"), "bad"); return; }
+          const res = await execute(cmd, ev.currentTarget);
+          if (res) toast(res.output || t("common.done"), "good");
+        });
+        $("#ws-give-console", root)?.addEventListener("click", () => {
+          const cmd = buildGiveCmd();
+          if (!cmd) { toast(t("console.empty"), "bad"); return; }
+          sendToConsole(cmd);
+        });
+
+        bindInputPicker(root, "#ws-av-input", "#ws-av-list", "Avatar", null, picked => {
+          workshopState.unlockAvatar = picked;
+        });
+        $("#ws-av-input", root)?.addEventListener("input", ev => { workshopState.unlockAvatar = ev.currentTarget.value; });
+        $("#ws-av-automax", root)?.addEventListener("change", ev => { workshopState.autoMaxAvatar = ev.currentTarget.checked; });
+
+        $("#ws-av-run", root)?.addEventListener("click", async ev => {
+          const id = handbook.resolveId("Avatar", workshopState.unlockAvatar);
+          if (!id) { toast(t("console.empty"), "bad"); return; }
+          const res = await execute(`/avatar get ${id}`, ev.currentTarget);
+          if (res && workshopState.autoMaxAvatar) {
+            await api("/player/upgrade-avatar", { avatar_id: id, mode: "max" });
+            toast(t("ov.upgraded"), "good");
+          } else if (res) {
+            toast(res.output || t("common.done"), "good");
+          }
+        });
+
+        $("#ws-bulk-kind", root)?.addEventListener("change", ev => { workshopState.bulkKind = ev.currentTarget.value; });
+        $("#ws-bulk-run", root)?.addEventListener("click", async ev => {
+          const kind = workshopState.bulkKind;
+          const suffix = kind === "avatar" ? " l80 r6" : kind === "equipment" ? " l80 r5" : "";
+          const res = await execute(`/giveall ${kind}${suffix}`, ev.currentTarget);
+          if (res) toast(res.output || t("common.done"), "good");
+        });
+
+        $("#ws-unlock-kind", root)?.addEventListener("change", ev => { workshopState.unlockKind = ev.currentTarget.value; });
+        $("#ws-unlock-run", root)?.addEventListener("click", async ev => {
+          const res = await execute(`/unlockall ${workshopState.unlockKind}`, ev.currentTarget);
+          if (res) toast(res.output || t("common.done"), "good");
+        });
       }
 
 """;

@@ -22,6 +22,8 @@ dotnet run --project scripts/WebServerRegression/WebServerRegression.csproj -- -
 
 Open `http://127.0.0.1:21000/admin/index.html` and sign in with the test key `local-web-regression-only`. Stop it with Ctrl+C when you are done. This mode only starts a test admin on the loopback address; do not use it to verify configuration or database writes.
 
+If port 21000 is in use, pass `--serve --ephemeral-port` and use the printed loopback URL. Open **Risk → Review groups**. The fixture contains two detected device groups, one manual watch and two accounts with only shared context. Filter by category, open a group, page through its members, select a UID and return to the directory. Sign in to `/player` with the printed fixture credentials to check the Currency War empty-run view.
+
 ## Prerequisites
 
 None beyond the .NET SDK. The regression uses its own in-memory data and a temporary directory, and does not load the project's `Config.json` or any player database. Simulated connections and commands are registered only inside the test process.

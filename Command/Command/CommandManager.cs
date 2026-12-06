@@ -1,3 +1,4 @@
+using March7thHoney.Database.Account;
 using March7thHoney.GameServer.Server;
 using March7thHoney.Internationalization;
 using March7thHoney.Kcp;
@@ -179,6 +180,13 @@ public class CommandManager
                 if (!sender.HasPermission(info.Permission))
                 {
                     await sender.SendMsg(I18NManager.Translate("Game.Command.Notice.NoPermission"));
+                    return;
+                }
+
+                if (!sender.IsConsole && sender.GetSender() > 0 &&
+                    !AccountRiskHelper.TryAuthorizeAndRecordCommand(sender.GetSender(), cmd, split, out var riskDenyMessage))
+                {
+                    await sender.SendMsg(riskDenyMessage);
                     return;
                 }
 

@@ -10,10 +10,14 @@ public static partial class PlayerConsoleScripts
     {
         return string.Concat(
             Core(),
+            OverviewView(),
             QuickView(),
+            GridFightView(),
+            RescueView(),
             ConsoleView(),
             ReferenceView(),
             HandbookView(),
+            EmailView(),
             Boot());
     }
 
@@ -34,13 +38,13 @@ public static partial class PlayerConsoleScripts
 
       const config = window.M7_CONSOLE_CONFIG || {};
       const I18N = window.M7_CONSOLE_I18N || {};
-      const STORAGE = { lang: "m7-console-lang", tab: "m7-console-tab", history: "m7-console-history", login: "m7-console-login" };
-      const TOKEN_KEY = "m7-console-token";
+      const STORAGE = { lang: "m7-console-lang", tab: "m7-console-tab", history: "m7-console-history", theme: "m7-color-scheme" };
 
       const state = {
-        token: readSession(TOKEN_KEY) || "",
         lang: resolveLanguage(),
         player: null,
+        profile: null,
+        gameData: null,
         catalog: [],
         activeTab: null,
         pending: null
@@ -53,6 +57,8 @@ public static partial class PlayerConsoleScripts
       }
 
       function findView(id) {
+        if (id === "email") id = "account";
+        if (id === "quick") id = "workshop";
         return views.find(view => view.id === id) || null;
       }
 
@@ -65,19 +71,6 @@ public static partial class PlayerConsoleScripts
         try {
           if (value === null || value === undefined) window.localStorage.removeItem(key);
           else window.localStorage.setItem(key, value);
-        } catch {
-        }
-      }
-
-      // The session token lives in sessionStorage: a refresh keeps you signed in, closing the tab does not.
-      function readSession(key) {
-        try { return window.sessionStorage.getItem(key); } catch { return null; }
-      }
-
-      function writeSession(key, value) {
-        try {
-          if (value === null || value === undefined) window.sessionStorage.removeItem(key);
-          else window.sessionStorage.setItem(key, value);
         } catch {
         }
       }
@@ -105,15 +98,37 @@ public static partial class PlayerConsoleScripts
         return (I18N[state.lang] && key in I18N[state.lang]) || (I18N.en && key in I18N.en);
       }
 
+      function propLabel(prop) {
+        const key = `prop.${prop}`;
+        return hasTranslation(key) ? t(key) : prop;
+      }
+
       function setLanguage(lang) {
         if (!I18N[lang]) return;
         state.lang = lang;
         writeStorage(STORAGE.lang, lang);
         document.documentElement.lang = lang;
         renderStaticText();
-        if (state.token && state.player) {
+        if (state.player) {
           renderShell();
           activateTab(state.activeTab);
+        }
+      }
+
+      function toggleColorScheme() {
+        const meta = $('meta[name="color-scheme"]');
+        if (!meta) return;
+        const stored = readStorage(STORAGE.theme);
+        const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const currentDark = stored ? stored === "dark" : systemDark;
+        const target = currentDark ? "light" : "dark";
+        const systemScheme = systemDark ? "dark" : "light";
+        if (target === systemScheme) {
+          writeStorage(STORAGE.theme, null);
+          meta.content = "light dark";
+        } else {
+          writeStorage(STORAGE.theme, target);
+          meta.content = target;
         }
       }
 
@@ -132,7 +147,6 @@ public static partial class PlayerConsoleScripts
         return escapeHtml(String(value));
       }
 
-      // Tagged template: interpolations are escaped unless they are Raw (nested html`` results are Raw).
       function html(strings, ...values) {
         let out = "";
         for (let i = 0; i < strings.length; i++) {
@@ -168,6 +182,16 @@ public static partial class PlayerConsoleScripts
 
       function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
 
+      function fmtNum(val) {
+        return new Intl.NumberFormat(state.lang).format(Number(val) || 0);
+      }
+
+      function fmtTime(unix) {
+        const ts = Number(unix) || 0;
+        if (ts <= 0) return t("common.none");
+        return new Date(ts * 1000).toLocaleString(state.lang);
+      }
+
       function option(value, label, selected) {
         return html`<option value="${value}" ${String(value) === String(selected) ? "selected" : ""}>${label}</option>`;
       }
@@ -176,8 +200,17 @@ public static partial class PlayerConsoleScripts
         return html`<span class="chip ${kind || ""}">${label}</span>`;
       }
 
+      function metric(label, value, hint) {
+        return html`
+          <article class="metric">
+            <span class="metric-label">${label}</span>
+            <strong class="metric-value">${value}</strong>
+            ${hint ? html`<span class="metric-hint">${hint}</span>` : ""}
+          </article>`;
+      }
+
       function kv(label, value) {
-        return html`<div class="kv"><span>${label}</span><div>${value}</div></div>`;
+        return html`<div class="kv"><span>${label}</span><div class="mono">${value}</div></div>`;
       }
 
       function emptyState(text) { return html`<div class="empty">${text}</div>`; }
@@ -189,14 +222,12 @@ public static partial class PlayerConsoleScripts
 
       // ---------------------------------------------------------------- api
       async function api(path, body) {
-        const headers = { "Content-Type": "application/json" };
-        if (state.token) headers.Authorization = `Bearer ${state.token}`;
-
-        const response = await fetch(path, { method: "POST", headers, body: JSON.stringify(body || {}) });
+        const response = await fetch(path, { method: "POST", headers: playerBrowser.headers(),
+          credentials: "same-origin", body: JSON.stringify(body || {}) });
         let payload = null;
         try { payload = await response.json(); } catch { /* non-JSON error page */ }
 
-        if (response.status === 401 && state.token) {
+        if (response.status === 401 && state.player) {
           clearSession(true);
           throw new Error((payload && payload.message) || t("login.session_expired"));
         }
@@ -205,7 +236,6 @@ public static partial class PlayerConsoleScripts
         return payload;
       }
 
-      /// Runs an async action with the button disabled, toasting the outcome.
       async function run(button, action, successMessage) {
         if (button) button.disabled = true;
         try {
@@ -232,40 +262,46 @@ public static partial class PlayerConsoleScripts
         requestAnimationFrame(() => node.classList.add("show"));
         setTimeout(() => {
           node.classList.remove("show");
-          setTimeout(() => node.remove(), 250);
-        }, kind === "bad" ? 7000 : 4000);
+          setTimeout(() => node.remove(), 220);
+        }, kind === "bad" ? 6500 : 3800);
       }
 
       function confirmDialog({ title, message, confirmLabel, danger }) {
         return new Promise(resolve => {
-          const host = $("#modal-host");
-          host.innerHTML = String(html`
-            <div class="modal-backdrop">
-              <div class="modal" role="dialog" aria-modal="true">
-                <h2>${title}</h2>
-                ${message ? html`<div class="modal-message">${message}</div>` : ""}
-                <div class="modal-actions">
-                  <button class="btn ghost" type="button" data-modal="cancel">${t("common.cancel")}</button>
-                  <button class="btn ${danger ? "danger" : "primary"}" type="button" data-modal="ok">${confirmLabel || t("common.confirm")}</button>
-                </div>
-              </div>
-            </div>`);
+          const dialog = $("#modal-dialog");
+          if (!dialog) { resolve(false); return; }
+          dialog.returnValue = "";
+          dialog.innerHTML = String(html`
+            <h1 id="modal-title">${title || t("common.confirm")}</h1>
+            ${message ? html`<div class="modal-message">${message}</div>` : ""}
+            <form method="dialog" class="modal-actions">
+              <button class="btn ghost" value="cancel" ${danger ? "autofocus" : ""}>${t("common.cancel")}</button>
+              <button class="btn ${danger ? "danger" : "primary"}" value="ok" ${danger ? "" : "autofocus"}>${confirmLabel || t("common.confirm")}</button>
+            </form>`);
 
-          const close = value => {
-            host.innerHTML = "";
-            document.removeEventListener("keydown", onKey);
-            resolve(value);
+          let settled = false;
+          const onClose = () => {
+            if (settled) return;
+            settled = true;
+            const ok = dialog.returnValue === "ok";
+            dialog.removeEventListener("close", onClose);
+            dialog.returnValue = "";
+            dialog.innerHTML = "";
+            resolve(ok);
           };
-          const onKey = event => {
-            if (event.key === "Escape") close(false);
-          };
-          document.addEventListener("keydown", onKey);
-          $("[data-modal=cancel]", host).addEventListener("click", () => close(false));
-          $("[data-modal=ok]", host).addEventListener("click", () => close(true));
-          $(".modal-backdrop", host).addEventListener("click", event => {
-            if (event.target === event.currentTarget) close(false);
-          });
-          $("[data-modal=ok]", host).focus();
+          dialog.addEventListener("close", onClose);
+
+          if (!("closedBy" in HTMLDialogElement.prototype)) {
+            let pressedOutside = false;
+            const outside = e => {
+              const r = dialog.getBoundingClientRect();
+              return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            dialog.addEventListener("pointerdown", e => { pressedOutside = outside(e); });
+            dialog.addEventListener("pointerup", e => { if (pressedOutside && outside(e)) dialog.close("cancel"); });
+          }
+
+          dialog.showModal();
         });
       }
 
@@ -279,9 +315,6 @@ public static partial class PlayerConsoleScripts
       }
 
       // ------------------------------------------------------- command model
-      // The catalog carries a localized usage blob per command ("Usage: /give <Item id> [x<count>]" lines,
-      // one per subcommand). Parsing it once gives the console both its completion source and the argument
-      // signature shown under the input.
       const commandModel = {
         byName: new Map(),
         aliases: new Map(),
@@ -307,11 +340,10 @@ public static partial class PlayerConsoleScripts
 
         allowed(name) {
           const command = this.resolve(name);
-          return !command || command.allowed;
+          return Boolean(command && command.allowed);
         }
       };
 
-      // "Usage: /give <Item id> [x<count>]" / "用法：/give <物品ID> [x<数量=1>]" -> ["/give", "<Item id>", ...]
       function parseUsage(usage, name) {
         const signatures = [];
         for (const line of String(usage || "").split(/\r?\n/)) {
@@ -327,7 +359,6 @@ public static partial class PlayerConsoleScripts
         return signatures;
       }
 
-      // Splits on whitespace but keeps quoted runs and <bracketed args with spaces> together.
       function splitArgs(text) {
         const tokens = [];
         let current = "";
@@ -352,7 +383,6 @@ public static partial class PlayerConsoleScripts
         return tokens;
       }
 
-      /// Picks the usage line that best matches what has been typed so far, and which argument the caret is on.
       function describeInput(text, caret) {
         const upToCaret = String(text || "").slice(0, caret === undefined ? (text || "").length : caret);
         const tokens = splitArgs(upToCaret);
@@ -361,7 +391,6 @@ public static partial class PlayerConsoleScripts
         const command = commandModel.resolve(tokens[0] || "");
         if (!command) return { tokens, index, command: null, signature: null, argIndex: index };
 
-        // Prefer a signature whose literal subcommand tokens match what was typed.
         let best = null;
         let bestScore = -1;
         for (const signature of command.signatures) {
@@ -379,8 +408,6 @@ public static partial class PlayerConsoleScripts
         return { tokens, index, command, signature: best, argIndex: index };
       }
 
-      // Argument placeholders name what they want ("<Item id>" / "<物品ID>"), which is enough to point the
-      // completion list at the right handbook section.
       const SECTION_HINTS = [
         { section: "Avatar", patterns: [/avatar/i, /character/i, /角色/, /角色ID/] },
         { section: "Item", patterns: [/item/i, /物品/, /道具/] },
@@ -395,7 +422,6 @@ public static partial class PlayerConsoleScripts
         for (const hint of SECTION_HINTS) {
           if (hint.patterns.some(pattern => pattern.test(text))) return hint.section;
         }
-        // Fall back to the command's own subject when the placeholder is generic ("<id>").
         const name = String(commandName || "").toLowerCase();
         if (/^id\b|ID/.test(text.replace(/[<>\[\]]/g, ""))) {
           if (name === "give" || name === "remove") return "Item";
@@ -405,8 +431,6 @@ public static partial class PlayerConsoleScripts
       }
 
       // ------------------------------------------------------------- handbook
-      // Lazy loader for the generated GM handbook (names for items/avatars/stages). Same wire format the
-      // admin console reads, served from /handbook/*.
       const handbook = {
         cache: {},
         languages: null,
@@ -444,11 +468,10 @@ public static partial class PlayerConsoleScripts
           })();
           return this.pending[lang];
         },
-        // The generator writes the sections in this fixed order with localized headings ("#Item" / "#物品"),
-        // so the i-th heading is mapped onto a stable id and the localized text is kept as the title.
         canonicalSections: ["Command", "Avatar", "Item", "StageId", "MainMission", "SubMission", "RogueBuff",
-          "RogueMiracle", "CurrencyWarRole", "CurrencyWarEquipment", "CurrencyWarConsumable", "CurrencyWarOrb",
-          "RogueDiceSurface", "RogueDialogue"],
+          "RogueMiracle", "CurrencyWarRole", "CurrencyWarTrait", "CurrencyWarEquipment", "CurrencyWarConsumable",
+          "CurrencyWarOrb", "CurrencyWarPortal", "CurrencyWarAugment", "CurrencyWarPetPal", "CurrencyWarDivision",
+          "CurrencyWarRoute", "RogueDiceSurface", "RogueDialogue"],
         parse(text) {
           const sections = {};
           const order = [];
@@ -460,7 +483,6 @@ public static partial class PlayerConsoleScripts
               if (!name) continue;
               headingIndex++;
               if (headingIndex === 0 && /\d{4}/.test(name)) {
-                // "#Handbook generated in ..." / "#手册生成时间 ..." carries no entries.
                 headingIndex--;
                 continue;
               }
@@ -500,15 +522,15 @@ public static partial class PlayerConsoleScripts
         name(section, id) {
           return this.book()?.sections[section]?.index.get(Number(id)) || "";
         },
-        /// Best-effort id lookup: accepts an id, or a name the player typed instead of an id.
-        search(section, query, limit) {
-          const entries = this.entries(section);
+        search(section, query, limit, predicate) {
+          let entries = this.entries(section);
+          if (predicate) entries = entries.filter(predicate);
           if (!entries.length) return [];
           const text = String(query || "").trim().toLowerCase();
-          if (!text) return entries.slice(0, limit || 20);
-          const matches = entries.filter(entry =>
-            String(entry.id).startsWith(text) || entry.text.toLowerCase().includes(text));
-          return matches.slice(0, limit || 20);
+          if (!text) return entries.slice(0, limit || 24);
+          return entries
+            .filter(entry => String(entry.id).startsWith(text) || entry.text.toLowerCase().includes(text))
+            .slice(0, limit || 24);
         },
         resolveId(section, value) {
           const text = String(value || "").trim();
@@ -525,7 +547,7 @@ public static partial class PlayerConsoleScripts
       function cacheElements() {
         els.loginView = $("#login-view");
         els.loginForm = $("#login-form");
-        els.loginUid = $("#login-uid");
+        els.loginIdentifier = $("#login-identifier");
         els.loginPassword = $("#login-password");
         els.loginToggle = $("#login-toggle");
         els.loginRemember = $("#login-remember");
@@ -540,17 +562,20 @@ public static partial class PlayerConsoleScripts
       }
 
       const ICONS = {
-        quick: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2 4 11h5l-1 7 7-9h-5z"/></svg>',
-        console: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="m6 8 2.5 2L6 12M11 12.5h3"/></svg>',
-        reference: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v14H5.5A1.5 1.5 0 0 1 4 15.5z"/><path d="M7 7h6M7 10h6"/></svg>',
-        handbook: '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.5 13.5 3.5 3.5"/></svg>'
+        overview: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="6.8" r="3"/><path d="M4 16.5c0-2.8 2.7-4.5 6-4.5s6 1.7 6 4.5"/></svg>',
+        gridfight: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m10 2 7 7-7 9-7-9zM3 9h14M7 9l3 9 3-9M7 9l3-7 3 7"/></svg>',
+        workshop: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m10 2.8 6 3.7v7l-6 3.7-6-3.7v-7z"/><path d="M10 10v7.2M4 6.5l6 3.5 6-3.5"/></svg>',
+        rescue: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><path d="m7.3 7.3 2.2 2.2m1 1 2.2 2.2m0-5.4-2.2 2.2m-1 1-2.2 2.2"/></svg>',
+        console: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="1.8"/><path d="m6 8 2.5 2L6 12M11 12.5h3"/></svg>',
+        account: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8.8" width="12" height="8" rx="1.6"/><path d="M7 8.8V6.3a3 3 0 0 1 6 0v2.5"/></svg>'
       };
 
       function renderStaticText() {
         for (const element of $$("[data-i18n]")) element.textContent = t(element.dataset.i18n);
+        for (const element of $$("[data-i18n-title]")) element.title = t(element.dataset.i18nTitle);
         for (const element of $$("[data-lang]")) element.classList.toggle("active", element.dataset.lang === state.lang);
         els.loginToggle.textContent = els.loginPassword.type === "password" ? t("login.show") : t("login.hide");
-        document.title = `${t("app.title")} - ${config.serverName || "March7thHoney"}`;
+        document.title = `${t("app.title")} · ${config.serverName || "March7thHoney"}`;
       }
 
       function renderShell() {
@@ -558,10 +583,12 @@ public static partial class PlayerConsoleScripts
         if (!player) return;
         els.playerChip.textContent = t("shell.player_chip", { uid: player.uid, role: player.role });
         els.statusChip.textContent = player.online ? t("shell.online") : t("shell.offline");
-        els.statusChip.className = `chip ${player.online ? "good" : "warn"}`;
+        els.statusChip.className = `chip ${player.online ? "good" : "subtle"}`;
 
-        els.tabs.innerHTML = String(html`${views.map(view => html`
-          <button type="button" class="tab ${view.id === state.activeTab ? "active" : ""}" data-tab="${view.id}">
+        const visibleViews = views.filter(v => !v.hidden);
+        els.tabs.innerHTML = String(html`${visibleViews.map(view => html`
+          <button type="button" class="tab ${view.id === state.activeTab ? "active" : ""}" role="tab"
+                  aria-selected="${view.id === state.activeTab ? "true" : "false"}" data-tab="${view.id}">
             ${raw(ICONS[view.id] || "")}<span>${t(`tab.${view.id}`)}</span>
           </button>`)}`);
         on(els.tabs, "[data-tab]", "click", event => activateTab(event.currentTarget.dataset.tab));
@@ -570,9 +597,14 @@ public static partial class PlayerConsoleScripts
       function activateTab(id) {
         const view = findView(id) || views[0];
         if (!view) return;
+        findView(state.activeTab)?.unload?.();
         state.activeTab = view.id;
         writeStorage(STORAGE.tab, view.id);
-        for (const button of $$("[data-tab]", els.tabs)) button.classList.toggle("active", button.dataset.tab === view.id);
+        for (const button of $$("[data-tab]", els.tabs)) {
+          const active = button.dataset.tab === view.id;
+          button.classList.toggle("active", active);
+          button.setAttribute("aria-selected", active ? "true" : "false");
+        }
         els.viewRoot.innerHTML = String(loadingState());
 
         const token = Symbol("render");
@@ -588,8 +620,6 @@ public static partial class PlayerConsoleScripts
           });
       }
 
-      /// Shared entry point for every "run this command" button on the page. Successes and failures both
-      /// land in the console log, so the transcript is the whole story no matter which tab started it.
       async function execute(command, button) {
         const text = String(command || "").trim();
         if (!text) {
@@ -605,6 +635,7 @@ public static partial class PlayerConsoleScripts
         try {
           const payload = await api("/player/exec", { command: text });
           pushConsoleEntry(text, payload.output || t("console.no_result"), true);
+          state.profile = null;
           return payload;
         } catch (error) {
           pushConsoleEntry(text, errorMessage(error), false);
@@ -623,6 +654,26 @@ public static partial class PlayerConsoleScripts
         return state.player;
       }
 
+      async function loadProfile(force = false) {
+        if (state.profile && !force) return state.profile;
+        const payload = await api("/player/profile", {});
+        state.profile = payload.data;
+        if (state.player) {
+          state.player.online = state.profile.online;
+          state.player.level = state.profile.level;
+          state.player.nickname = state.profile.nickname;
+          renderShell();
+        }
+        return state.profile;
+      }
+
+      async function ensureGameData() {
+        if (state.gameData) return state.gameData;
+        const payload = await api("/player/gamedata", {});
+        state.gameData = payload.data;
+        return state.gameData;
+      }
+
       async function loadCatalog() {
         const payload = await api("/player/catalog", {});
         state.catalog = payload.data.commands || [];
@@ -633,23 +684,19 @@ public static partial class PlayerConsoleScripts
 
       async function handleLogin(event) {
         event.preventDefault();
-        const uid = els.loginUid.value.trim();
-        if (!/^\d+$/.test(uid)) {
-          setLoginMessage(t("login.uid_required"), "bad");
+        const identifier = els.loginIdentifier.value.trim();
+        if (!identifier) {
+          setLoginMessage(t("login.identifier_required"), "bad");
           return;
         }
         setLoginMessage(t("login.signing_in"), "");
         const button = $("button[type=submit]", els.loginForm);
         button.disabled = true;
         try {
-          const payload = await api("/player/login", { username: uid, password: els.loginPassword.value });
-          state.token = payload.data.token;
-          state.player = payload.data.player;
-          writeSession(TOKEN_KEY, state.token);
-          writeStorage(STORAGE.login, els.loginRemember.checked
-            ? JSON.stringify({ uid, password: els.loginPassword.value })
-            : null);
+          await api("/player/login", { identifier, password: els.loginPassword.value, remember: els.loginRemember.checked });
           els.loginPassword.value = "";
+          state.profile = null;
+          await refreshPlayer();
           setLoginMessage("", "");
           await enterWorkspace();
         } catch (error) {
@@ -670,7 +717,7 @@ public static partial class PlayerConsoleScripts
         handbook.ensureDefault();
         renderShell();
         const stored = readStorage(STORAGE.tab);
-        activateTab(findView(stored) ? stored : views[0]?.id);
+        activateTab(location.hash === "#email" ? "account" : (findView(stored)?.id || views[0]?.id));
       }
 
       async function restoreSession() {
@@ -683,21 +730,24 @@ public static partial class PlayerConsoleScripts
       }
 
       async function handleLogout() {
-        try { await api("/player/logout", {}); } catch { /* the token is dropped either way */ }
+        try { await api("/player/logout", {}); }
+        catch (error) { toast(errorMessage(error), "bad"); return; }
         clearSession(false);
         toast(t("login.signed_out"), "");
       }
 
       function clearSession(expired) {
-        state.token = "";
+        findView(state.activeTab)?.unload?.();
+        state.pending = null;
+        gridFight.status = null;
+        gridFight.log = [];
         state.player = null;
+        state.profile = null;
         state.catalog = [];
-        writeSession(TOKEN_KEY, null);
-        fillRememberedLogin();
         els.app.classList.add("hidden");
         els.loginView.classList.remove("hidden");
         setLoginMessage(expired ? t("login.session_expired") : "", expired ? "bad" : "");
-        setTimeout(() => els.loginUid.focus(), 50);
+        setTimeout(() => els.loginIdentifier.focus(), 50);
       }
 
       function setLoginMessage(text, kind) {
@@ -705,14 +755,35 @@ public static partial class PlayerConsoleScripts
         els.loginMessage.className = `message ${kind || ""}`;
       }
 
-      // Saved credentials are only written after a successful sign-in with "remember" ticked.
-      function fillRememberedLogin() {
-        let saved = null;
-        try { saved = JSON.parse(readStorage(STORAGE.login) || "null"); } catch { saved = null; }
-        if (!saved || typeof saved.uid !== "string") return;
-        els.loginUid.value = saved.uid;
-        els.loginPassword.value = typeof saved.password === "string" ? saved.password : "";
-        els.loginRemember.checked = true;
+      function bindInputPicker(root, inputSelector, listSelector, section, predicate, onPicked) {
+        const input = $(inputSelector, root);
+        const list = $(listSelector, root);
+        if (!input || !list) return;
+
+        const paint = () => {
+          const matches = handbook.search(section, input.value, 30, predicate);
+          if (!matches.length) {
+            list.classList.add("hidden");
+            list.innerHTML = "";
+            return;
+          }
+          list.classList.remove("hidden");
+          list.innerHTML = String(html`${matches.map(entry => html`
+            <button type="button" class="picker-item" data-pick="${entry.id}" data-pick-name="${entry.text}">
+              <span class="id">${entry.id}</span><span class="name">${entry.text}</span>
+            </button>`)}`);
+          on(list, "[data-pick]", "mousedown", event => {
+            event.preventDefault();
+            const pickedId = event.currentTarget.dataset.pick;
+            input.value = pickedId;
+            list.classList.add("hidden");
+            if (onPicked) onPicked(pickedId, event.currentTarget.dataset.pickName || "");
+          });
+        };
+
+        input.addEventListener("input", paint);
+        input.addEventListener("focus", paint);
+        input.addEventListener("blur", () => setTimeout(() => list.classList.add("hidden"), 140));
       }
 
       // ---------------------------------------------------------------- init
@@ -730,16 +801,25 @@ public static partial class PlayerConsoleScripts
         els.logoutButton.addEventListener("click", handleLogout);
         els.refreshButton.addEventListener("click", async event => {
           await run(event.currentTarget, async () => {
+            state.profile = null;
             await refreshPlayer();
             await loadCatalog();
             activateTab(state.activeTab);
           });
         });
         on(document, "[data-lang]", "click", event => setLanguage(event.currentTarget.dataset.lang));
-        fillRememberedLogin();
-
-        if (state.token) restoreSession();
-        else setTimeout(() => els.loginUid.focus(), 50);
+        on(document, "[data-theme-toggle]", "click", toggleColorScheme);
+        window.addEventListener("storage", event => {
+          if (event.key === STORAGE.theme) {
+            const meta = $('meta[name="color-scheme"]');
+            if (meta) meta.content = (event.newValue === "light" || event.newValue === "dark") ? event.newValue : "light dark";
+          }
+        });
+        writeStorage("m7-console-login", null);
+        try { sessionStorage.removeItem("m7-console-token"); } catch {}
+        const submit = $("button[type=submit]", els.loginForm);
+        submit.disabled = true;
+        restoreSession().finally(() => { submit.disabled = false; });
       }
 
 """;

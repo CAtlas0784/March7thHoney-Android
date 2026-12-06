@@ -1,44 +1,56 @@
 namespace March7thHoney.WebServer.Pages;
 
-public static partial class AdminPageScripts
+public static partial class PlayerConsoleScripts
 {
-    private static string GridFightModule()
+    private static string GridFightView()
     {
         return """
-      // ============================================================ gridfight
-      // Currency War panel: the status block re-renders on every poll, the edit forms are rendered once so polling
-      // never wipes what the operator is typing. Every edit runs a /grid subcommand against the selected player.
-      const gridFight = { uid: null, catalog: null, status: null, log: [] };
+      const gridFight = { catalog: null, status: null, log: [], timer: null, revision: 0 };
 
-      registerModule({
+      registerView({
         id: "gridfight",
-        icon: ICONS.gridfight,
-        poll: 5000,
-        async load({ force }) {
-          if (!state.cache.sessions || force) state.cache.sessions = await api("/admin/api/sessions");
-          if (!gridFight.catalog || force) gridFight.catalog = await api("/admin/api/gridfight/catalog");
-          const players = gridFightPlayers();
-          const requested = Number(state.moduleParams?.uid || 0);
-          if (requested) gridFight.uid = requested;
-          if (!gridFight.uid || !players.some(player => player.uid === gridFight.uid)) gridFight.uid = players[0]?.uid ?? null;
-          await refreshGridFightStatus();
-        },
-        async tick() {
-          state.cache.sessions = await api("/admin/api/sessions");
-          await refreshGridFightStatus();
-          renderGridFightStatus();
+        async load() {
+          const token = state.pending;
+          const [catalog, status] = await Promise.all([
+            gridFight.catalog || api("/player/gridfight/catalog").then(result => result.data),
+            api("/player/gridfight/status").then(result => result.data)
+          ]);
+          if (state.pending !== token) return;
+          Object.assign(gridFight, { catalog, status });
         },
         render(root) {
           renderGridFight(root);
-        }
+          const token = state.pending;
+          async function poll() {
+            try {
+              if (!document.hidden) await refreshGridFight(token);
+            } catch (error) {
+              if (state.pending === token) $("#gf-sync", root).textContent = errorMessage(error);
+            } finally {
+              if (state.pending === token) gridFight.timer = setTimeout(poll, 5000);
+            }
+          }
+          gridFight.timer = setTimeout(poll, 5000);
+        },
+        unload() { clearTimeout(gridFight.timer); }
       });
 
-      function gridFightPlayers() {
-        return (state.cache.sessions?.sessions || []).filter(session => session.has_player);
-      }
-
-      async function refreshGridFightStatus() {
-        gridFight.status = gridFight.uid ? await api(`/admin/api/gridfight/${gridFight.uid}`) : null;
+      async function refreshGridFight(token) {
+        const revision = ++gridFight.revision;
+        const { data } = await api("/player/gridfight/status");
+        if (token !== state.pending || revision !== gridFight.revision) return;
+        const hadRun = Boolean(gridFight.status?.run);
+        gridFight.status = data;
+        if (state.player.online !== data.online) {
+          state.player.online = data.online;
+          renderShell();
+        }
+        if (hadRun !== Boolean(data.run)) renderGridFight(els.viewRoot);
+        else {
+          renderGridFightStatus();
+          filterGridFightAugments();
+        }
+        $("#gf-sync", els.viewRoot).textContent = "";
       }
 
       function gfName(kind, id) {
@@ -53,7 +65,7 @@ public static partial class AdminPageScripts
       }
 
       function gfRoleLabel(roleId, avatarId) {
-        const name = gfName("avatars", avatarId) || (avatarId ? handbook.label("Avatar", avatarId) : "");
+        const name = gfName("avatars", avatarId) || (avatarId ? handbook.name("Avatar", avatarId) : "");
         return name && !/^#?\d+$/.test(String(name)) ? `${name} (${roleId})` : `#${roleId}`;
       }
 
@@ -62,37 +74,24 @@ public static partial class AdminPageScripts
       }
 
       async function gridFightCommand(button, command) {
-        if (!gridFight.uid) return;
-        const result = await run(button, async () => {
-          const data = await api("/admin/api/commands", { method: "POST", body: { command, target_uid: gridFight.uid } });
-          gridFight.log.unshift({ command, output: data?.output || "", at: Date.now() });
-          gridFight.log = gridFight.log.slice(0, 12);
-          await refreshGridFightStatus();
-          return data;
-        }, data => data?.output || t("gridfight.done"));
-        if (result !== undefined) {
-          renderGridFightStatus();
-          renderGridFightLog();
-        }
+        const token = state.pending;
+        const result = await execute(command, button);
+        if (!result || token !== state.pending) return;
+        gridFight.log.unshift({ command, output: result.output || "", at: Date.now() });
+        gridFight.log = gridFight.log.slice(0, 12);
+        renderGridFightLog();
+        await run(null, () => refreshGridFight(token));
       }
 
       function renderGridFight(root) {
-        const players = gridFightPlayers();
-        setModuleActions(html`
-          ${players.length ? html`
-            <select id="gf-player" aria-label="${t("gridfight.player")}">
-              ${players.map(player => option(player.uid, `${player.nickname || t("common.no_nickname")} (${player.uid})`, gridFight.uid))}
-            </select>` : ""}
-          <button class="btn ghost small" type="button" id="gf-reload">${t("shell.refresh")}</button>`);
-
-        if (!players.length) {
-          root.innerHTML = String(html`<section class="panel">${emptyState(t("gridfight.no_players"))}</section>`);
-          $("#gf-reload")?.addEventListener("click", () => activateModule("gridfight", state.moduleParams, { force: true }));
+        if (!gridFight.status?.run || !commandModel.allowed("grid")) {
+          root.innerHTML = String(html`<div id="gf-sync" class="muted small" role="status"></div><div id="gf-status"></div>
+            ${gridFight.status?.run ? chip(t("common.locked"), "subtle") : ""}`);
+          renderGridFightStatus();
           return;
         }
-
         root.innerHTML = String(html`
-          <div id="gf-status" class="stack"></div>
+          <div id="gf-sync" class="muted small" role="status"></div><div id="gf-status" class="stack"></div>
           <div class="grid two">
             ${gridFightAdjustPanel()}
             <div class="stack">
@@ -113,13 +112,6 @@ public static partial class AdminPageScripts
         filterGridFightRoles();
         filterGridFightAugments();
         filterGridFightItems();
-
-        $("#gf-player")?.addEventListener("change", async event => {
-          gridFight.uid = Number(event.currentTarget.value);
-          await run(null, refreshGridFightStatus);
-          renderGridFightStatus();
-        });
-        $("#gf-reload")?.addEventListener("click", () => activateModule("gridfight", state.moduleParams, { force: true }));
 
         on(root, "[data-gf-adjust]", "click", event => {
           const button = event.currentTarget;
@@ -185,7 +177,6 @@ public static partial class AdminPageScripts
         const bench = run.roles.filter(role => !role.on_board);
         const activeTraits = run.traits.filter(trait => trait.layer > 0);
         const idleTraits = run.traits.filter(trait => trait.layer === 0);
-        const hpKind = run.hp * 3 <= run.max_hp ? "bad" : run.hp * 3 <= run.max_hp * 2 ? "warn" : "good";
 
         const roleRow = role => html`
           <tr>
@@ -209,12 +200,12 @@ public static partial class AdminPageScripts
             <div class="panel-body">
               <div class="metric-grid compact">
                 ${metric(t("gridfight.gold"), run.gold)}
-                ${metric(t("gridfight.level"), run.level, { hint: t("gridfight.exp", { exp: run.exp, max: run.max_level }) })}
-                ${metric(t("gridfight.hp"), `${run.hp}/${run.max_hp}`, { kind: hpKind })}
+                ${metric(t("gridfight.level"), run.level, t("gridfight.exp", { exp: run.exp, max: run.max_level }))}
+                ${metric(t("gridfight.hp"), `${run.hp}/${run.max_hp}`)}
                 ${metric(t("gridfight.board"), `${board.length}/${run.max_active}`)}
                 ${metric(t("gridfight.free_refresh"), run.free_refresh)}
                 ${metric(t("gridfight.win_streak"), run.win_streak)}
-                ${run.trailblaze_coin || run.trailblaze_spent ? metric(t("gridfight.trailblaze"), run.trailblaze_coin, { hint: t("gridfight.trailblaze_spent", { spent: run.trailblaze_spent }) }) : ""}
+                ${run.trailblaze_coin || run.trailblaze_spent ? metric(t("gridfight.trailblaze"), run.trailblaze_coin, t("gridfight.trailblaze_spent", { spent: run.trailblaze_spent })) : ""}
               </div>
             </div>
             <div class="panel-body">
@@ -420,7 +411,7 @@ public static partial class AdminPageScripts
           <div class="stack">
             ${gridFight.log.map(entry => html`
               <div>
-                <div class="row space-between"><code class="mono">${entry.command}</code><span class="muted small">${fmt.relative(Math.floor(entry.at / 1000))}</span></div>
+                <div class="row space-between"><code class="mono">${entry.command}</code><span class="muted small">${fmtTime(Math.floor(entry.at / 1000))}</span></div>
                 ${entry.output ? html`<pre class="muted small" style="white-space: pre-wrap; margin: 4px 0 0">${entry.output}</pre>` : ""}
               </div>`)}
           </div>` : html`<span class="muted">${t("gridfight.log_empty")}</span>`);

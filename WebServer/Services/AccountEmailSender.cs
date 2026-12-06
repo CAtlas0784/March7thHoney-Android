@@ -13,6 +13,19 @@ internal static class AccountEmailSender
 {
     private static readonly Logger Logger = new("AccountEmail");
 
+    internal static Task<bool> SendBindingCodeAsync(string email, string code) =>
+        SendAsync(email, "绑定邮箱 / Verify email", $"邮箱绑定验证码 / Email binding code: {code}\n\n" +
+            "10 分钟内有效。如非本人操作，请忽略。 Valid for 10 minutes. Do not share this code.", null);
+
+    internal static Task<bool> SendRegistrationCodeAsync(string email, string code)
+    {
+        if (!IsEnabled()) return Task.FromResult(false);
+        var text = $"星铁玩家注册验证码 / Player registration code: {code}\n\n" +
+                   "10 分钟内有效。请勿转发；若非本人注册，请忽略。\n" +
+                   "Valid for 10 minutes. Do not share this code. Ignore this message if you did not request it.";
+        return SendAsync(email, "星铁玩家注册 / Player registration", text, null);
+    }
+
     public static async Task<bool> SendVerificationEmailAsync(AccountData account, string token)
     {
         var auth = ConfigManager.Config.ServerOption.Auth;
@@ -45,7 +58,7 @@ internal static class AccountEmailSender
         return await SendAsync(account.Email, subject, body, htmlBody);
     }
 
-    private static async Task<bool> SendAsync(string? to, string subject, string plainBody, string htmlBody)
+    private static async Task<bool> SendAsync(string? to, string subject, string plainBody, string? htmlBody)
     {
         var smtp = ConfigManager.Config.ServerOption.Auth.Email.Smtp;
 
