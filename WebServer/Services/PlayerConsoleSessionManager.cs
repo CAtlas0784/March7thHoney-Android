@@ -66,6 +66,20 @@ public static class PlayerConsoleSessionManager
                 Sessions.TryRemove(token, out _);
     }
 
+    public static int RevokeOthersForUid(int uid, string? keepToken)
+    {
+        var count = 0;
+        foreach (var (token, stored) in Sessions)
+        {
+            if (stored.Session.Uid == uid && !string.Equals(token, keepToken, StringComparison.Ordinal))
+            {
+                if (Sessions.TryRemove(token, out _)) count++;
+            }
+        }
+
+        return count;
+    }
+
     private static void CleanupExpiredSessions()
     {
         var now = DateTimeOffset.UtcNow;

@@ -20,7 +20,8 @@ public class AccountRecoveryHandler
     public async Task<IResult> SendVerificationEmail(SendVerificationEmailReqJson req)
     {
         var account = ResolveAccount(req.account, req.username, req.email);
-        if (account is { IsEmailVerified: false })
+        if (account is { IsEmailVerified: false } && !ConfigManager.Config.ServerOption.Auth.RequireEmailCodeForRegistration &&
+            !LegacyEmailBinding.NeedsBinding(account))
         {
             await SendVerificationEmailForAccount(account);
         }
@@ -49,7 +50,7 @@ public class AccountRecoveryHandler
             return VerificationPage("Email verification failed", "The verification link is invalid or expired.", 400);
 
         var account = AccountData.GetAccountByUid(parsedUid);
-        if (account == null || !account.ValidateEmailVerificationToken(token))
+        if (account == null || LegacyEmailBinding.NeedsBinding(account) || !account.ValidateEmailVerificationToken(token))
             return VerificationPage("Email verification failed", "The verification link is invalid or expired.", 400);
 
         account.MarkEmailVerified();
@@ -107,6 +108,7 @@ public class AccountRecoveryHandler
             AccountHelper.SetPassword(account, password);
             account.ClearPasswordResetToken(false);
             account.ClearLoginTokens();
+            AccountRiskHelper.RecordPasswordChange(account);
         }
         catch (Exception ex)
         {

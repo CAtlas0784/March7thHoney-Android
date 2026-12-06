@@ -22,6 +22,8 @@ dotnet run --project scripts/WebServerRegression/WebServerRegression.csproj -- -
 
 打开 `http://127.0.0.1:21000/admin/index.html`，使用测试密钥 `local-web-regression-only` 登录，完成后按 Ctrl+C 停止。此模式只在回环地址上启动测试后台，不要用它验证配置或存库操作。
 
+若 21000 已占用，追加 `--serve --ephemeral-port`，使用终端打印的回环地址。管理员登录后，打开「风控 → 检测分组」。测试数据包含两个命中设备组、一个人工观察账号和两个只有共享记录的账号。可按类型筛选、打开分组、翻页、点 UID 查看证据，再返回目录。用终端打印的玩家测试账号登录 `/player` 可查看货币战争页的未开局提示。
+
 ## 前提条件
 
 只需要 .NET SDK。回归使用独立的内存数据和临时目录，不加载项目的 `Config.json` 或任何玩家数据库。模拟连接和命令只在测试进程内注册。

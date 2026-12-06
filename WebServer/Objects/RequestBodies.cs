@@ -56,6 +56,8 @@ public class PassportSTokenVerifyReqJson
 
 public class RegisterReqJson
 {
+    public string? email_challenge { get; set; }
+    public string? email_code { get; set; }
     public string? account { get; set; }
     public string? username { get; set; }
     public string? email { get; set; }

@@ -4,6 +4,7 @@ using March7thHoney.Configuration;
 using March7thHoney.Data;
 using March7thHoney.Database;
 using March7thHoney.Database.Migrations;
+using March7thHoney.Database.Quests;
 using March7thHoney.Enums;
 using March7thHoney.GameServer.Command;
 using March7thHoney.GameServer.Server;
@@ -220,6 +221,7 @@ public class EntryPoint
         ServerUtils.InitializeHandlers();
 
         FormalAvatarMigration.Run(DatabaseHelper);
+        CompactQuestData();
 
         if (args.Contains("--upgrade-database")) DatabaseHelper.UpgradeDatabase();
 
@@ -282,6 +284,33 @@ public class EntryPoint
             Logger.Error($"Failed to open the log files in {GetConfig().Path.LogPath}", e);
             return false;
         }
+    }
+
+    /// <summary>
+    ///     Drops stored quest records that only repeat the implied auto-unlock state (see <see cref="QuestDefaults" />)
+    ///     and marks those players dirty so the smaller save is written back. Only meaningful with quests enabled: with
+    ///     them disabled a stored "doing" record still blocks reward claims, so it is kept. Players already logged in
+    ///     are skipped because their game thread may hold the records being removed.
+    /// </summary>
+    private static void CompactQuestData()
+    {
+        if (!GetConfig().ServerOption.EnableQuest || QuestDefaults.AutoAcceptedIds.Count == 0) return;
+
+        var online = Listener.GetConnections().Select(c => c.Player?.Uid).OfType<int>().ToHashSet();
+        long removed = 0;
+        var players = 0;
+        foreach (var data in DatabaseHelper.GetAllInstanceFromMap<QuestData>() ?? [])
+        {
+            if (online.Contains(data.Uid)) continue;
+            var count = QuestDefaults.Compact(data);
+            if (count == 0) continue;
+            removed += count;
+            players++;
+            DatabaseHelper.MarkDirty(data.Uid);
+        }
+
+        if (players > 0)
+            Logger.Info(I18NManager.Translate("Server.ServerInfo.CompactedQuests", removed.ToString(), players.ToString()));
     }
 
     public static ConfigContainer GetConfig()

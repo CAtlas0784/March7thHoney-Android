@@ -1,3 +1,4 @@
+using Google.Protobuf;
 using March7thHoney.Configuration;
 using March7thHoney.Database.Account;
 using March7thHoney.Internationalization;
@@ -5,26 +6,26 @@ using March7thHoney.Proto;
 using March7thHoney.Util;
 using March7thHoney.WebServer.Controllers;
 using March7thHoney.WebServer.Request;
-using Google.Protobuf;
+using March7thHoney.WebServer.Services;
 
 namespace March7thHoney.WebServer.Handler;
 
-internal class QueryGatewayHandler
+internal static class QueryGatewayHandler
 {
-    private static readonly string[] VersionBranches =
-        ["PREbeta", "BETA", "PROD", "DEV", "PRE", "GM", "CECREATION"];
-    private static readonly string[] VersionPlatforms = ["Win", "Android", "iOS"];
     private static readonly Logger Logger = new("GatewayServer");
     private static bool GatewayDebugEnabled => ConfigManager.Config.ServerOption.LogOption.EnableGamePacketLog;
+
     private static void Debug(string message)
     {
         if (GatewayDebugEnabled)
             Logger.Debug(message);
     }
 
-    public string Data;
-
-    public QueryGatewayHandler(GateWayRequest req, string publicBaseUrl)
+    public static async Task<string> HandleAsync(
+        GateWayRequest req,
+        string publicBaseUrl,
+        CancellationToken requestAborted,
+        CancellationToken applicationStopping)
     {
         var config = ConfigManager.Config;
 
@@ -76,15 +77,9 @@ internal class QueryGatewayHandler
 
         var baseUrl = req.version.StartsWith("CN", StringComparison.OrdinalIgnoreCase) ? BaseUrl.CN : BaseUrl.OS;
 
-        var remoteHotfixSuccess = false;
-        if (ConfigManager.Config.HttpServer.SendHotfix && ConfigManager.Config.HttpServer.UseFetchRemoteHotfix)
+        if (config.HttpServer.SendHotfix)
         {
-            remoteHotfixSuccess = FetchRemoteHotfix(req, gateServer).GetAwaiter().GetResult();
-        }
-
-        if (ConfigManager.Config.HttpServer.SendHotfix)
-        {
-            if (!remoteHotfixSuccess) UseLocalHotfix(req, baseUrl, gateServer);
+            await ApplyHotfixAsync(req, baseUrl, gateServer, requestAborted, applicationStopping);
         }
         else
         {
@@ -94,129 +89,81 @@ internal class QueryGatewayHandler
         Logger.Debug("Client request: query_gateway");
 
         var bytes = gateServer.ToByteArray();
-        Data = Convert.ToBase64String(bytes);
+        var data = Convert.ToBase64String(bytes);
 
         Debug(
-            $"query_gateway result: protoBytes={bytes.Length}, base64Length={Data.Length}, retcode={gateServer.Retcode}, msg_len={gateServer.LoginWhiteMsg.Length}");
+            $"query_gateway result: protoBytes={bytes.Length}, base64Length={data.Length}, retcode={gateServer.Retcode}, msg_len={gateServer.LoginWhiteMsg.Length}");
         Debug($"query_gateway gate: region={gateServer.RegionName} ip={gateServer.Ip} port={gateServer.Port} encryption={(gateServer.ClientSecretKey?.Length ?? 0) > 0}");
         Debug($"query_gateway hotfix: ab={gateServer.AssetBundleUrl} exRes={gateServer.ExResourceUrl} lua={gateServer.LuaUrl} ifix={gateServer.IfixUrl}");
+
+        return data;
     }
 
-    private async Task<bool> FetchRemoteHotfix(GateWayRequest req, GateServer gateServer)
+    private static async Task ApplyHotfixAsync(
+        GateWayRequest req,
+        string baseUrl,
+        GateServer gateServer,
+        CancellationToken requestAborted,
+        CancellationToken applicationStopping)
     {
-        var remoteGateServer = await FetchRemoteHotfixForVersion(req, req.version);
-        if (remoteGateServer == null) return false;
+        var fetchRemote = ConfigManager.Config.HttpServer.UseFetchRemoteHotfix;
 
-        ApplyHotfix(gateServer, remoteGateServer);
-        PersistHotfixForPlatforms(req.version, remoteGateServer);
-
-        var peerVersion = GetPeerRegionVersion(req.version);
-        if (peerVersion != null)
+        // Local-first (stale-while-revalidate): if local Hotfix.json already has usable URLs for this version,
+        // serve them immediately so client logins never wait on official dispatch, and refresh at most once per
+        // TTL in the background.
+        if (TryGetLocalHotfix(req.version, out var localUrls) && RemoteHotfixFetcher.HasHotfixUrl(localUrls))
         {
-            var peerGateServer = await FetchRemoteHotfixForVersion(req, peerVersion);
-            if (peerGateServer != null) PersistHotfixForPlatforms(peerVersion, peerGateServer);
+            ApplyUrls(baseUrl, localUrls!, gateServer);
+            if (fetchRemote)
+                RemoteHotfixFetcher.Default.TriggerBackgroundRefreshIfNeeded(req, applicationStopping);
+            return;
         }
 
-        return true;
-    }
-
-    private async Task<GateServer?> FetchRemoteHotfixForVersion(GateWayRequest req, string version)
-    {
-        try
+        // Cold start: no usable local hotfix yet. Share a single upstream fetch bounded below client timeout.
+        if (fetchRemote)
         {
-            var gatewayUrl = await GetGatewayUrlByVersion(version);
-            var queryParams = new Dictionary<string, string>
+            var remoteUrls = await RemoteHotfixFetcher.Default.FetchForColdStartAsync(
+                req, requestAborted, applicationStopping);
+            if (RemoteHotfixFetcher.HasHotfixUrl(remoteUrls))
             {
-                ["version"] = version,
-                ["language_type"] = ValueOrDefault(req.language_type, "3"),
-                ["platform_type"] = ValueOrDefault(req.platform_type, "1"),
-                ["dispatch_seed"] = req.dispatch_seed,
-                ["channel_id"] = ValueOrDefault(req.channel_id, "1"),
-                ["sub_channel_id"] = ValueOrDefault(req.sub_channel_id, "1"),
-                ["is_need_url"] = ValueOrDefault(req.is_need_url, "1")
-            };
-
-            var queryString = BuildQueryString(queryParams);
-            var fullUrl = $"{gatewayUrl}?{queryString}";
-
-            var (statusCode, response) = await HttpNetwork.SendGetRequest(fullUrl, 5);
-
-            if (statusCode == 200 && !string.IsNullOrEmpty(response))
-            {
-                try
-                {
-                    var bytes = Convert.FromBase64String(response);
-                    var remoteGateServer = GateServer.Parser.ParseFrom(bytes);
-
-                    if (HasHotfixUrl(remoteGateServer)) return remoteGateServer;
-
-                    Logger.Warn(I18NManager.Translate("Server.Log.RemoteHotfixFailed", version, $"retcode {remoteGateServer.Retcode}"));
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warn(I18NManager.Translate("Server.Log.RemoteHotfixFailed", version, ex.Message));
-                }
-            }
-            else
-            {
-                Logger.Warn(I18NManager.Translate("Server.Log.RemoteHotfixFailed", version, $"HTTP {statusCode}"));
+                ApplyUrls(baseUrl, remoteUrls!, gateServer);
+                return;
             }
         }
-        catch (Exception ex)
+
+        if (localUrls != null)
         {
-            Logger.Warn(I18NManager.Translate("Server.Log.RemoteHotfixFailed", version, ex.Message));
-        }
-
-        return null;
-    }
-
-    private static void ApplyHotfix(GateServer target, GateServer source)
-    {
-        target.AssetBundleUrl = source.AssetBundleUrl;
-        target.AssetBundleUrlAndroid = source.AssetBundleUrlAndroid;
-        target.ExResourceUrl = source.ExResourceUrl;
-        target.LuaUrl = source.LuaUrl;
-        target.IfixUrl = source.IfixUrl;
-    }
-
-    private static void PersistHotfixForPlatforms(string version, GateServer remoteGateServer)
-    {
-        try
-        {
-            var versions = GetSameRegionPlatformVersions(version);
-            var changedCount = ConfigManager.UpdateHotfixData(versions, new DownloadUrlConfig
-            {
-                AssetBundleUrl = remoteGateServer.AssetBundleUrl,
-                ExAssetBundleUrl = remoteGateServer.AssetBundleUrlAndroid,
-                ExResourceUrl = remoteGateServer.ExResourceUrl,
-                LuaUrl = remoteGateServer.LuaUrl,
-                IfixUrl = remoteGateServer.IfixUrl
-            });
-            if (changedCount > 0)
-                Logger.Info(I18NManager.Translate("Server.Log.RemoteHotfixSaved", string.Join(", ", versions)));
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn(I18NManager.Translate("Server.Log.RemoteHotfixSaveFailed", version, ex.Message));
-        }
-    }
-
-    private void UseLocalHotfix(GateWayRequest req, string baseUrl, GateServer gateServer)
-    {
-        ConfigManager.TryGetHotfixData(req.version, out var urls);
-
-        if (urls != null)
-        {
-            gateServer.AssetBundleUrl = NormalizeHotfixUrl(baseUrl, urls.AssetBundleUrl);
-            gateServer.AssetBundleUrlAndroid = NormalizeHotfixUrl(baseUrl, urls.ExAssetBundleUrl);
-            gateServer.ExResourceUrl = NormalizeHotfixUrl(baseUrl, urls.ExResourceUrl);
-            gateServer.LuaUrl = NormalizeHotfixUrl(baseUrl, urls.LuaUrl);
-            gateServer.IfixUrl = NormalizeHotfixUrl(baseUrl, urls.IfixUrl);
+            ApplyUrls(baseUrl, localUrls, gateServer);
         }
         else
         {
             Logger.Warn(I18NManager.Translate("Server.Log.LocalHotfixMissing", req.version));
         }
+    }
+
+    private static bool TryGetLocalHotfix(string version, out DownloadUrlConfig? urls)
+    {
+        if (!string.IsNullOrWhiteSpace(version) && ConfigManager.TryGetHotfixData(version, out urls))
+            return true;
+
+        var canonical = RemoteHotfixFetcher.CanonicalizeVersion(version);
+        if (canonical != null && !string.Equals(canonical, version, StringComparison.Ordinal) &&
+            ConfigManager.TryGetHotfixData(canonical, out urls))
+        {
+            return true;
+        }
+
+        urls = null;
+        return false;
+    }
+
+    private static void ApplyUrls(string baseUrl, DownloadUrlConfig urls, GateServer gateServer)
+    {
+        gateServer.AssetBundleUrl = NormalizeHotfixUrl(baseUrl, urls.AssetBundleUrl);
+        gateServer.AssetBundleUrlAndroid = NormalizeHotfixUrl(baseUrl, urls.ExAssetBundleUrl);
+        gateServer.ExResourceUrl = NormalizeHotfixUrl(baseUrl, urls.ExResourceUrl);
+        gateServer.LuaUrl = NormalizeHotfixUrl(baseUrl, urls.LuaUrl);
+        gateServer.IfixUrl = NormalizeHotfixUrl(baseUrl, urls.IfixUrl);
     }
 
     private static string NormalizeHotfixUrl(string baseUrl, string value)
@@ -251,159 +198,9 @@ internal class QueryGatewayHandler
                 return banStatus.FormatLoginMessage();
 
             if (account != null && !account.CanLogin())
-                return ConfigManager.Config.ServerOption.Auth.EmailVerificationRequiredMessage;
+                return LegacyEmailBinding.DenialMessage(account);
         }
 
         return string.Empty;
-    }
-
-    private async Task<string> GetGatewayUrlByVersion(string version)
-    {
-        var fallback = GetFallbackGatewayUrlByVersion(version);
-
-        try
-        {
-            var queryParams = new Dictionary<string, string>
-            {
-                ["version"] = version,
-                ["language_type"] = "3",
-                ["platform_type"] = "3",
-                ["channel_id"] = "1",
-                ["sub_channel_id"] = "1",
-                ["is_new_format"] = "1"
-            };
-            var dispatchUrl = GetDispatchUrlByVersion(version);
-            var (statusCode, response) = await HttpNetwork.SendGetRequest(
-                $"{dispatchUrl}?{BuildQueryString(queryParams)}", 5);
-
-            if (statusCode != 200 || string.IsNullOrWhiteSpace(response))
-            {
-                Logger.Warn(I18NManager.Translate("Server.Log.RemoteDispatchFallback", $"HTTP {statusCode}"));
-                return fallback;
-            }
-
-            var dispatch = Dispatch.Parser.ParseFrom(Convert.FromBase64String(response));
-            var region = SelectPreferredRegion(dispatch, version);
-            if (region == null || string.IsNullOrWhiteSpace(region.DispatchUrl))
-            {
-                Logger.Warn(I18NManager.Translate("Server.Log.RemoteDispatchFallback", "no usable gateway"));
-                return fallback;
-            }
-
-            Debug($"Remote dispatch selected gateway: region={region.Name} url={region.DispatchUrl}");
-            return region.DispatchUrl;
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn(I18NManager.Translate("Server.Log.RemoteDispatchFallback", ex.Message));
-            return fallback;
-        }
-    }
-
-    private static RegionInfo? SelectPreferredRegion(Dispatch dispatch, string version)
-    {
-        var regions = dispatch.RegionList.Where(region => !string.IsNullOrWhiteSpace(region.DispatchUrl));
-        if (version.StartsWith("OS", StringComparison.OrdinalIgnoreCase))
-            return regions.FirstOrDefault(region =>
-                       region.Name.Contains("asia", StringComparison.OrdinalIgnoreCase))
-                   ?? regions.FirstOrDefault();
-
-        return regions.FirstOrDefault();
-    }
-
-    private static string GetDispatchUrlByVersion(string version)
-    {
-        if (version.Contains("CNBETA", StringComparison.OrdinalIgnoreCase))
-            return GateWayBaseUrl.CNBETA_DISPATCH;
-        if (version.Contains("CNPROD", StringComparison.OrdinalIgnoreCase))
-            return GateWayBaseUrl.CNPROD_DISPATCH;
-        if (version.Contains("OSBETA", StringComparison.OrdinalIgnoreCase))
-            return GateWayBaseUrl.OSBETA_DISPATCH;
-        return GateWayBaseUrl.OSPROD_DISPATCH;
-    }
-
-    private static string GetFallbackGatewayUrlByVersion(string version)
-    {
-        if (version.Contains("CNPROD", StringComparison.OrdinalIgnoreCase))
-        {
-            return GateWayBaseUrl.CNPROD;
-        }
-        else if (version.Contains("CNBETA", StringComparison.OrdinalIgnoreCase))
-        {
-            return GateWayBaseUrl.CNBETA;
-        }
-        else if (version.Contains("OSPROD", StringComparison.OrdinalIgnoreCase))
-        {
-            return GateWayBaseUrl.OSPROD;
-        }
-        else if (version.Contains("OSBETA", StringComparison.OrdinalIgnoreCase))
-        {
-            return GateWayBaseUrl.OSBETA;
-        }
-
-        var region = version[..2];
-        return region.Equals("CN", StringComparison.OrdinalIgnoreCase) ? GateWayBaseUrl.CNPROD : GateWayBaseUrl.OSPROD;
-    }
-
-    private static bool HasHotfixUrl(GateServer gateServer)
-    {
-        return !string.IsNullOrWhiteSpace(gateServer.AssetBundleUrl)
-               || !string.IsNullOrWhiteSpace(gateServer.AssetBundleUrlAndroid)
-               || !string.IsNullOrWhiteSpace(gateServer.ExResourceUrl)
-               || !string.IsNullOrWhiteSpace(gateServer.LuaUrl)
-               || !string.IsNullOrWhiteSpace(gateServer.IfixUrl);
-    }
-
-    private static string BuildQueryString(IEnumerable<KeyValuePair<string, string>> parameters)
-    {
-        return string.Join("&", parameters.Select(pair =>
-            $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value)}"));
-    }
-
-    private static string ValueOrDefault(string value, string fallback)
-    {
-        return string.IsNullOrWhiteSpace(value) ? fallback : value;
-    }
-
-    private static string[] GetSameRegionPlatformVersions(string version)
-    {
-        if (!TryParseVersion(version, out var region, out var branch, out _, out var number))
-            return [version];
-
-        return VersionPlatforms.Select(platform => $"{region}{branch}{platform}{number}").ToArray();
-    }
-
-    private static string? GetPeerRegionVersion(string version)
-    {
-        if (!TryParseVersion(version, out var region, out var branch, out var platform, out var number)
-            || !branch.Equals("BETA", StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        var peerRegion = region.Equals("CN", StringComparison.OrdinalIgnoreCase) ? "OS" : "CN";
-        return $"{peerRegion}{branch}{platform}{number}";
-    }
-
-    private static bool TryParseVersion(string version, out string region, out string branch,
-        out string platform, out string number)
-    {
-        region = version.StartsWith("CN", StringComparison.OrdinalIgnoreCase) ? "CN"
-            : version.StartsWith("OS", StringComparison.OrdinalIgnoreCase) ? "OS" : string.Empty;
-        branch = string.Empty;
-        platform = string.Empty;
-        number = string.Empty;
-        if (region.Length == 0) return false;
-
-        var remainder = version[2..];
-        branch = VersionBranches.FirstOrDefault(candidate =>
-            remainder.StartsWith(candidate, StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
-        if (branch.Length == 0) return false;
-
-        remainder = remainder[branch.Length..];
-        platform = VersionPlatforms.FirstOrDefault(candidate =>
-            remainder.StartsWith(candidate, StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
-        if (platform.Length == 0) return false;
-
-        number = remainder[platform.Length..];
-        return number.Length > 0;
     }
 }

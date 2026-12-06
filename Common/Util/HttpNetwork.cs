@@ -20,6 +20,31 @@ public static class HttpNetwork
         }
     }
 
+    public static async ValueTask<(int StatusCode, string? Body)> SendGetRequest(
+        string url, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(timeout);
+            using var response = await Client.GetAsync(url, cts.Token);
+            var content = await response.Content.ReadAsStringAsync(cts.Token);
+            return ((int)response.StatusCode, content);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            return (0, $"timeout after {timeout.TotalSeconds:0.#}s");
+        }
+        catch (Exception ex)
+        {
+            return (0, ex.Message);
+        }
+    }
+
     public static async ValueTask<(int, string?)> SendPostFormRequest(string url, Dictionary<string, string> form,
         Dictionary<string, string>? headers = null, int timeout = 30)
     {

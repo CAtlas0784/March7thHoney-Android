@@ -36,6 +36,7 @@ internal static class WebCredentialVerifier
         // Passwordless accounts must be provisioned by an administrator; a uid alone never authenticates.
         if (!account.HasPassword() || string.IsNullOrEmpty(password) || !account.VerifyPassword(password))
         {
+            AccountRiskHelper.RecordLoginFailure(account, (identityKeys as LoginIdentityContext)?.IpAddress, stage);
             failure = !attemptCounted && AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Login, identityKeys,
                 accountKey, out var limited)
                 ? new Failure(limited, 0, "")

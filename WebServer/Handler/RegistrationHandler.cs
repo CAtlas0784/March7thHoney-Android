@@ -57,15 +57,26 @@ public class RegistrationHandler
         AccountData account;
         try
         {
-            account = AccountHelper.CreatePublicAccount(username, email, password, identityKeys);
+            AccountHelper.ValidatePassword(password);
+            var verified = RegistrationEmailCodes.Consume(email, req.email_challenge, req.email_code);
+            if (ConfigManager.Config.ServerOption.Auth.RequireEmailCodeForRegistration && !verified)
+                return SdkError("Invalid or expired registration code. Verify the email on the registration page.");
+            account = AccountHelper.CreatePublicAccount(username, email, password, identityKeys, verified);
+            AccountRiskHelper.RecordRegistration(account, request.Headers.UserAgent.ToString(), identityKeys);
         }
         catch (Exception ex)
         {
             return SdkError(ex.Message);
         }
 
+        if (AccountBanHelper.TryGetActiveBan(account, identityKeys, out var autoBan, "registration_risk"))
+        {
+            account.ClearLoginTokens();
+            return SdkError(autoBan.FormatLoginMessage(), Http.WebConstants.RetcodeBlocked);
+        }
+
         var emailSent = false;
-        if (account != null && ConfigManager.Config.ServerOption.Auth.SendVerificationEmailOnRegister)
+        if (account is { IsEmailVerified: false } && ConfigManager.Config.ServerOption.Auth.SendVerificationEmailOnRegister)
         {
             var verificationToken = account.GenerateEmailVerificationToken();
             emailSent = await AccountEmailSender.SendVerificationEmailAsync(account, verificationToken);

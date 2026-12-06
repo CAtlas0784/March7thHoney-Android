@@ -79,13 +79,25 @@ public class HandlerPlayerGetTokenCsReq : Handler
                 await connection.SendPacket(new PacketPlayerGetTokenScRsp(
                     (uint)account.Uid,
                     Retcode.RetNotInWhiteList,
-                    msg: ConfigManager.Config.ServerOption.Auth.EmailVerificationRequiredMessage));
+                    msg: LegacyEmailBinding.DenialMessage(account)));
                 return;
             }
 
             uid = account.Uid;
             account.AddKnownIdentityKeys(identityKeys);
             account.SyncPermissionsWithRole();
+            AccountRiskHelper.RecordLoginSuccess(account, isConsole: false, sourceOverride: "game_login",
+                identityKeys: identityKeys, clientPlatform: req.Platform > 0 ? $"Platform#{req.Platform}" : null);
+            if (AccountBanHelper.TryGetActiveBan(account, identityKeys, out var riskBan, "player_get_token_risk"))
+            {
+                account.ClearLoginTokens();
+                await connection.SendPacket(new PacketPlayerGetTokenScRsp(
+                    (uint)account.Uid,
+                    Retcode.RetNotInWhiteList,
+                    AccountBanHelper.ToBlackInfo(riskBan),
+                    msg: riskBan.FormatLoginMessage()));
+                return;
+            }
             _logger.Debug(
                 $"PlayerGetToken accepted. remote={connection.RemoteEndPoint} uid={uid} token_type={(isDispatchToken ? "dispatch" : "combo")}");
         }
@@ -160,4 +172,3 @@ public class HandlerPlayerGetTokenCsReq : Handler
         }
     }
 }
-

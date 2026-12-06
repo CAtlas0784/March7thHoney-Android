@@ -1,3 +1,4 @@
+using March7thHoney.Database.Account;
 using March7thHoney.GameServer.Server.Packet.Send.ContentPackage;
 using March7thHoney.GameServer.Server.Packet.Send.Player;
 using March7thHoney.Internationalization;
@@ -13,6 +14,11 @@ public class HandlerPlayerLoginCsReq : Handler<PlayerLoginCsReq>
     {
         // Remember the client's language so the friend-list bot can answer this player's commands in it.
         player.Language = I18NManager.MapLanguageType(req.HOFEMNAIIHB);
+        if (AccountData.GetAccountByUid(player.Uid) is { } account)
+        {
+            AccountRiskHelper.RecordLoginSuccess(account, isConsole: false, sourceOverride: "game_login",
+                clientPlatform: req.Platform.ToString());
+        }
 
         connection.State = SessionStateEnum.ACTIVE;
         await player.OnLogin();

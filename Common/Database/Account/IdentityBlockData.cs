@@ -11,13 +11,17 @@ public class IdentityBlockData : BaseDatabaseDataHelper
     public string Reason { get; set; } = "";
     public long CreatedAt { get; set; }
     public long ExpireAt { get; set; }
+    public bool RegistrationOnly { get; set; }
+    public string Source { get; set; } = "manual";
+    public string RuleId { get; set; } = "";
 
     public AccountBanStatus GetStatus() => new(
         (ExpireAt <= 0 || ExpireAt > Util.Extensions.GetUnixSec()) &&
         AccountBanHelper.ParseIdentityKeys(IdentityKey).Count == 1, 0, Reason, ExpireAt, CreatedAt, true)
     {
         RuleId = Uid,
-        IdentityKey = this.IdentityKey
+        IdentityKey = this.IdentityKey,
+        RegistrationOnly = this.RegistrationOnly
     };
 }
 

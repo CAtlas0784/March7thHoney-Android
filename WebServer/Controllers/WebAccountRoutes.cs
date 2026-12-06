@@ -33,6 +33,7 @@ public static partial class WebAccountRoutes
     {
         app.MapGet($"{Prefix}/status", GetStatus);
         app.MapPost($"{Prefix}/accounts", CreateAccount);
+        app.MapPost($"{Prefix}/accounts/{{uid:int}}/bind", BindAccount);
         app.MapGet($"{Prefix}/accounts/{{uid:int}}", GetAccount);
         app.MapPut($"{Prefix}/accounts/{{uid:int}}/password", SetPassword);
         app.MapPost($"{Prefix}/accounts/{{uid:int}}/ban", BanAccount);
@@ -50,7 +51,7 @@ public static partial class WebAccountRoutes
         var accounts = DatabaseHelper.GetAllInstanceFromMap<AccountData>() ?? [];
         return Results.Json(new WebAccountResult<WebAccountStatus>(0, "OK", new WebAccountStatus(
             ConfigManager.Config.GameServer.GameServerName, GameConstants.GAME_VERSION, accounts.Count,
-            March7thHoneyListener.GetSnapshot().Count, DatabaseHelper.LoadAllData)));
+            March7thHoneyListener.GetSnapshot().Count, DatabaseHelper.LoadAllData, LegacyEmailBinding.Deadline)));
     }
 
     private static IResult CreateAccount(HttpContext ctx, WebCreateAccountRequest? request)
@@ -116,6 +117,26 @@ public static partial class WebAccountRoutes
         if (!IsAuthorized(ctx, out var denied)) return denied;
         var account = AccountData.GetAccountByUid(uid);
         return account == null ? NotFound() : Success(ToInfo(account));
+    }
+
+    private static IResult BindAccount(HttpContext ctx, int uid, WebBindRequest? request)
+    {
+        if (!IsAuthorized(ctx, out var denied)) return denied;
+        if (!DatabaseHelper.LoadAllData) return Error("not_ready", "Database is still loading", 503);
+        if (uid <= 0 || request == null || !Guid.TryParseExact(request.owner, "D", out _) ||
+            !LegacyEmailBinding.IsMailbox(request.email)) return Error("binding_denied", "Binding not available", 403);
+        string? error;
+        try
+        {
+            error = AccountHelper.BindExisting(uid, request.owner!, request.email!, request.password ?? "");
+        }
+        catch (FormatException) { return Error("invalid_email", "Invalid address"); }
+        catch (Exception ex) when (ex.Message.StartsWith("Email ", StringComparison.Ordinal))
+        {
+            return Error("invalid_email", "Invalid address");
+        }
+        return error == null && AccountData.GetAccountByUid(uid) is { } account ? Success(ToInfo(account))
+            : Error(error ?? "binding_denied", "Could not link this account", 403);
     }
 
     private static IResult SetPassword(HttpContext ctx, int uid, WebSetPasswordRequest? request)
@@ -225,6 +246,8 @@ public static partial class WebAccountRoutes
         public string? email { get; set; }
         public string? password { get; set; }
     }
+
+    public sealed record WebBindRequest(string? owner, string? email, string? password);
 
     public class WebSetPasswordRequest
     {

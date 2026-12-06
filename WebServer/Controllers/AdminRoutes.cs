@@ -48,12 +48,12 @@ public static partial class AdminRoutes
         api.MapPost("/registration-identity-limit", SetRegistrationIdentityLimit);
 
         MapAccountRoutes(api);
+        MapRiskRoutes(api);
         MapPlayerRoutes(api);
         MapMailRoutes(api);
         MapAnnounceRoutes(api);
         MapAccessRoutes(api);
         MapCommandRoutes(api);
-        MapGridFightRoutes(api);
         MapSettingsRoutes(api);
         MapHotfixRoutes(api);
         MapLogRoutes(api);
@@ -114,8 +114,13 @@ public static partial class AdminRoutes
 
     private static IResult GetOverview()
     {
-        var accounts = GetAllAccounts()
-            .Select(ToAccountSummary)
+        AccountRiskHelper.SweepGhostRegistrations();
+        var rawAccounts = GetAllAccounts();
+        var riskIndex = AccountRiskHelper.BuildClusterIndex(rawAccounts);
+        var evaluations = rawAccounts.ToDictionary(a => a.Uid, a => AccountRiskHelper.EvaluateAccount(a, riskIndex));
+        var clusters = AccountRiskHelper.BuildClusters(riskIndex, evaluations);
+        var accounts = rawAccounts
+            .Select(a => ToAccountSummary(a, riskIndex, evaluations[a.Uid]))
             .OrderBy(account => account.uid)
             .ToList();
         var onlinePlayers = GetOnlinePlayers();
@@ -130,7 +135,10 @@ public static partial class AdminRoutes
             accounts.Count(account => !account.email_verified),
             GetConfiguredRoles().Count,
             March7thHoneyListener.GetSnapshot().Count,
-            accounts.Count(account => !account.has_password));
+            accounts.Count(account => !account.has_password),
+            accounts.Count(account => account.risk_score >= 65),
+            clusters.Count(c => c.MaxScore >= 35),
+            AccountRiskHelper.GetOpenCaseCount());
 
         var server = new OverviewServer(
             ConfigManager.Config.GameServer.GameServerName,
@@ -159,17 +167,20 @@ public static partial class AdminRoutes
             .ToList();
 
         var attention = accounts
-            .Where(account => account.banned || !account.email_verified || !account.has_password)
+            .Where(account => account.risk_score >= 65 || account.banned || !account.email_verified || !account.has_password)
+            .OrderByDescending(account => account.risk_score)
             .Select(account => new AttentionItem(
                 account.uid,
                 account.username,
                 account.email,
                 account.role,
-                account.banned
-                    ? "banned"
-                    : !account.email_verified
-                        ? "unverified"
-                        : "password"))
+                account.risk_score >= 65 && !account.banned
+                    ? "high_risk"
+                    : account.banned
+                        ? "banned"
+                        : !account.email_verified
+                            ? "unverified"
+                            : "password"))
             .Take(12)
             .ToList();
 
@@ -224,7 +235,10 @@ public static partial class AdminRoutes
             .ToList();
     }
 
-    private static AccountSummary ToAccountSummary(AccountData account)
+    private static AccountSummary ToAccountSummary(AccountData account) => ToAccountSummary(account, null, null);
+
+    private static AccountSummary ToAccountSummary(AccountData account, AccountRiskHelper.ClusterIndex? riskIndex,
+        AccountRiskHelper.RiskEvaluation? precomputedRisk = null)
     {
         var player = DatabaseHelper.Instance?.GetInstance<PlayerData>(account.Uid);
         var role = account.GetRole();
@@ -232,6 +246,7 @@ public static partial class AdminRoutes
         var basePermissions = account.GetBasePermissions();
         var effectivePermissions = account.GetEffectivePermissions();
         var banStatus = account.GetBanStatus();
+        var risk = precomputedRisk ?? AccountRiskHelper.EvaluateAccount(account, riskIndex);
         return new AccountSummary(
             account.Uid,
             account.Username ?? "",
@@ -260,7 +275,10 @@ public static partial class AdminRoutes
             AccountBanHelper.NormalizeIpAddress(Listener.GetActiveConnection(account.Uid)?.RemoteEndPoint.Address.ToString()) ?? "",
             account.CreatedAt, account.LastSeenAt,
             account.KnownIpAddresses?.ToList() ?? [], account.KnownDeviceIds?.ToList() ?? [],
-            AccountBanHelper.ParseIdentityKeys(account.KnownIdentityKeys).Where(k => k.StartsWith("device:")).ToList());
+            AccountBanHelper.ParseIdentityKeys(account.KnownIdentityKeys).Where(k => k.StartsWith("device:")).ToList(),
+            risk.Score, risk.Level, risk.BatchRestricted,
+            AccountRiskHelper.TryGetRow(account.Uid)?.Tags ?? "",
+            risk.ManualNote);
     }
 
     private static List<OnlinePlayer> GetOnlinePlayers()

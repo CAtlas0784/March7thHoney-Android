@@ -10,16 +10,15 @@ public static partial class AdminPageScripts
         overview: '<svg viewBox="0 0 20 20"><path d="M3 11h5V3H3zm0 6h5v-4H3zm7 0h7V9h-7zm0-14v4h7V3z"/></svg>',
         accounts: '<svg viewBox="0 0 20 20"><path d="M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm-6 7c0-3 2.7-5 6-5s6 2 6 5z"/></svg>',
         sessions: '<svg viewBox="0 0 20 20"><path d="M2 4h16v9H2zm5 12h6v1.5H7zM10 13v3"/></svg>',
-        gridfight: '<svg viewBox="0 0 20 20"><path d="M10 2l7 7-7 9-7-9zm-7 7h14M7 9l3 9 3-9M7 9l3-7 3 7"/></svg>',
         mail: '<svg viewBox="0 0 20 20"><path d="M2 4h16v12H2zm0 0l8 6 8-6"/></svg>',
         announce: '<svg viewBox="0 0 20 20"><path d="M3 8v4h3l6 4V4L6 8zm11 0a3 3 0 0 1 0 4"/></svg>',
         commands: '<svg viewBox="0 0 20 20"><path d="M3 4h14v12H3zm3 3l3 3-3 3m4 0h4"/></svg>',
+        handbook: '<svg viewBox="0 0 20 20"><path d="M4 3.5A1.5 1.5 0 0 1 5.5 2H16v15H5.5A1.5 1.5 0 0 1 4 15.5zm0 11.5A1.5 1.5 0 0 1 5.5 13.5H16M7.5 6h5M7.5 9.5h3.5"/></svg>',
         access: '<svg viewBox="0 0 20 20"><path d="M10 2l6 3v5c0 4-2.5 6.5-6 8-3.5-1.5-6-4-6-8V5zm-2 8l2 2 3-4"/></svg>',
         settings: '<svg viewBox="0 0 20 20"><path d="M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm-6.5 5l-1-1.5 1.7-2.3.4-2.7 2.5-1.2L9 2h2l1.9 1.8 2.5 1.2.4 2.7L17.5 10l-1.7 2.3-.4 2.7-2.5 1.2L11 18H9l-1.9-1.8-2.5-1.2-.4-2.7z"/></svg>',
         hotfix: '<svg viewBox="0 0 20 20"><path d="M4 14a4 4 0 0 1 1-7.9A5 5 0 0 1 14.5 7a3.5 3.5 0 0 1 .5 7zm6-6v7m-3-3l3 3 3-3"/></svg>',
         logs: '<svg viewBox="0 0 20 20"><path d="M4 3h12v14H4zm3 4h6m-6 3h6m-6 3h4"/></svg>',
-        maintenance: '<svg viewBox="0 0 20 20"><path d="M12.5 3a4 4 0 0 0-3.7 5.5L3 14.3 5.7 17l5.8-5.8A4 4 0 0 0 17 7.5l-2.5 1-1.6-1.6 1-2.5A4 4 0 0 0 12.5 3z"/></svg>',
-        handbook: '<svg viewBox="0 0 20 20"><path d="M4 3h9a3 3 0 0 1 3 3v11H7a3 3 0 0 0-3 3zm0 0v14m3-11h6m-6 3h6"/></svg>'
+        maintenance: '<svg viewBox="0 0 20 20"><path d="M12.5 3a4 4 0 0 0-3.7 5.5L3 14.3 5.7 17l5.8-5.8A4 4 0 0 0 17 7.5l-2.5 1-1.6-1.6 1-2.5A4 4 0 0 0 12.5 3z"/></svg>'
       };
 
       registerModule({
@@ -53,10 +52,10 @@ public static partial class AdminPageScripts
           <div class="metric-grid">
             ${metric(t("overview.accounts"), fmt.number(stats.total_accounts))}
             ${metric(t("overview.online"), fmt.number(stats.online_players), { kind: stats.online_players ? "good" : "", hint: t("overview.connections", { count: fmt.number(stats.connections) }) })}
+            ${metric("待审风控工单", fmt.number(stats.open_risk_cases || 0), { kind: stats.open_risk_cases ? "bad" : "good", hint: `高危账号 ${fmt.number(stats.high_risk_accounts || 0)}` })}
             ${metric(t("overview.banned"), fmt.number(stats.banned_accounts), { kind: stats.banned_accounts ? "bad" : "" })}
             ${metric(t("overview.unverified"), fmt.number(stats.unverified_email), { kind: stats.unverified_email ? "warn" : "" })}
             ${metric(t("overview.no_password"), fmt.number(stats.password_missing), { kind: stats.password_missing ? "warn" : "" })}
-            ${metric(t("overview.roles"), fmt.number(stats.roles))}
           </div>
 
           <div class="grid two">
@@ -90,6 +89,7 @@ public static partial class AdminPageScripts
               <div class="panel-body stack">
                 ${overviewSwitch("registration", t("overview.registration"), server.registration_enabled, t("overview.registration_hint"))}
                 ${overviewSwitch("identity", t("overview.device_limit"), server.limit_registration_per_identity, t("overview.device_limit_hint"))}
+                ${overviewLink(t("nav.risk"), (stats.high_risk_accounts || 0) === 0, "risk", {}, t("overview.risk_hint", { count: stats.high_risk_accounts || 0 }))}
                 ${overviewLink(t("overview.announce"), server.announce_enabled, "announce", {}, t("overview.announce_hint"))}
                 ${overviewLink(t("overview.email"), server.email_enabled, "settings", { group: "email" }, t("overview.email_hint"))}
                 ${overviewLink(t("overview.fake_time"), server.fake_time_enabled, "settings", { group: "time" }, server.fake_time_enabled ? server.fake_date : t("overview.fake_time_hint"))}
@@ -136,11 +136,11 @@ public static partial class AdminPageScripts
                     <thead><tr><th class="w-uid">UID</th><th>${t("common.user")}</th><th>${t("common.email")}</th><th class="w-md">${t("common.reason")}</th></tr></thead>
                     <tbody>
                       ${attention.map(account => html`
-                        <tr class="clickable" data-open-account="${account.uid}">
+                        <tr class="clickable" data-open-flagged="${account.uid}" data-flagged-reason="${account.reason}">
                           <td class="mono">${account.uid}</td>
                           <td><strong>${account.username}</strong><div class="muted">${account.role}</div></td>
                           <td class="muted">${account.email}</td>
-                          <td>${chip(t(`overview.reason.${account.reason}`), account.reason === "banned" ? "bad" : "warn")}</td>
+                          <td>${chip(t(`overview.reason.${account.reason}`), (account.reason === "banned" || account.reason === "high_risk") ? "bad" : "warn")}</td>
                         </tr>`)}
                     </tbody>
                   </table>
@@ -181,6 +181,11 @@ public static partial class AdminPageScripts
           }
         });
         on(root, "[data-open-account]", "click", event => navigate("accounts", { id: event.currentTarget.dataset.openAccount }));
+        on(root, "[data-open-flagged]", "click", event => {
+          const uid = event.currentTarget.dataset.openFlagged;
+          if (event.currentTarget.dataset.flaggedReason === "high_risk") navigate("risk", { id: uid });
+          else navigate("accounts", { id: uid });
+        });
         on(root, "[data-open-command]", "click", event => {
           event.stopPropagation();
           navigate("commands", { target: event.currentTarget.dataset.openCommand });

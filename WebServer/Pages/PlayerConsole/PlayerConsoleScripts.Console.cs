@@ -7,6 +7,7 @@ public static partial class PlayerConsoleScripts
         return """
       // ============================================================== console
       const consoleState = {
+        subtab: "terminal",
         text: "",
         output: [],
         history: [],
@@ -36,7 +37,37 @@ public static partial class PlayerConsoleScripts
 
       function renderConsole(root) {
         root.innerHTML = String(html`
-          ${state.player?.online ? "" : html`<div class="notice warn">${t("shell.offline_hint")}</div>`}
+          <div class="row space-between">
+            <div class="segmented" role="tablist">
+              <button type="button" class="${consoleState.subtab === "terminal" ? "active" : ""}" data-csub="terminal">${t("console.title")}</button>
+              <button type="button" class="${consoleState.subtab === "handbook" ? "active" : ""}" data-csub="handbook">${t("tab.handbook")}</button>
+              <button type="button" class="${consoleState.subtab === "reference" ? "active" : ""}" data-csub="reference">${t("tab.reference")}</button>
+            </div>
+            ${state.player?.online ? "" : chip(t("shell.offline"), "warn")}
+          </div>
+          <div id="console-subhost"></div>`);
+
+        on(root, "[data-csub]", "click", async ev => {
+          consoleState.subtab = ev.currentTarget.dataset.csub;
+          if (consoleState.subtab === "handbook") {
+            const hbView = views.find(v => v.id === "handbook");
+            if (hbView?.load) await hbView.load();
+          }
+          renderConsole(root);
+        });
+
+        const subhost = $("#console-subhost", root);
+        if (consoleState.subtab === "handbook") {
+          renderHandbookView(subhost);
+          return;
+        }
+        if (consoleState.subtab === "reference") {
+          renderReference(subhost);
+          return;
+        }
+
+        subhost.innerHTML = String(html`
+          ${state.player?.online ? "" : html`<div class="notice warn" style="margin-bottom:12px">${t("shell.offline_hint")}</div>`}
           <section class="panel">
             <div class="panel-head">
               <h3>${t("console.title")}</h3>
@@ -55,7 +86,6 @@ public static partial class PlayerConsoleScripts
                 <div id="cmd-suggest" class="suggest hidden"></div>
               </form>
               <div id="cmd-hint" class="console-hint"></div>
-              <div class="muted small">${t("console.hint")}</div>
             </div>
           </section>`);
 
@@ -150,15 +180,10 @@ public static partial class PlayerConsoleScripts
       /// Fills the console input from another tab and brings it forward.
       function sendToConsole(command) {
         consoleState.text = String(command || "");
+        consoleState.subtab = "terminal";
         if (state.activeTab === "console") {
-          const input = $("#cmd-input");
-          if (input) {
-            input.value = consoleState.text;
-            input.focus();
-            input.setSelectionRange(input.value.length, input.value.length);
-            renderSignature(input);
-            return;
-          }
+          renderConsole(els.viewRoot);
+          return;
         }
         activateTab("console");
       }

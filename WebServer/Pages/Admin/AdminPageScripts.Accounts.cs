@@ -72,6 +72,7 @@ public static partial class AdminPageScripts
         const rows = accountsState.list.filter(account => {
           if (filter === "online" && !account.online) return false;
           if (filter === "banned" && !account.banned) return false;
+          if (filter === "high-risk" && (account.risk_score || 0) < 65) return false;
           if (filter === "unverified" && account.email_verified) return false;
           if (filter === "no-password" && account.has_password) return false;
           if (filter === "overrides" && !account.permissions) return false;
@@ -87,6 +88,7 @@ public static partial class AdminPageScripts
           username: (a, b) => String(a.username).localeCompare(String(b.username)),
           email: (a, b) => String(a.email).localeCompare(String(b.email)),
           level: (a, b) => (b.level ?? -1) - (a.level ?? -1) || a.uid - b.uid,
+          risk: (a, b) => (b.risk_score ?? 0) - (a.risk_score ?? 0) || b.uid - a.uid,
           online: (a, b) => Number(b.online) - Number(a.online) || a.uid - b.uid
         };
         return rows.sort(sorters[accountsState.sort] || sorters.uid);
@@ -101,6 +103,7 @@ public static partial class AdminPageScripts
                 <select id="acc-filter" aria-label="${t("common.filter")}">
                   ${option("all", t("accounts.filter.all"), accountsState.filter)}
                   ${option("online", t("accounts.filter.online"), accountsState.filter)}
+                  ${option("high-risk", t("accounts.filter.high_risk"), accountsState.filter)}
                   ${option("banned", t("accounts.filter.banned"), accountsState.filter)}
                   ${option("unverified", t("accounts.filter.unverified"), accountsState.filter)}
                   ${option("no-password", t("accounts.filter.no_password"), accountsState.filter)}
@@ -113,6 +116,7 @@ public static partial class AdminPageScripts
                   ${option("username", t("accounts.sort.username"), accountsState.sort)}
                   ${option("email", t("accounts.sort.email"), accountsState.sort)}
                   ${option("level", t("accounts.sort.level"), accountsState.sort)}
+                  ${option("risk", t("accounts.sort.risk"), accountsState.sort)}
                   ${option("online", t("accounts.sort.online"), accountsState.sort)}
                 </select>
                 <button id="acc-new" class="btn primary" type="button">${t("accounts.new")}</button>
@@ -274,6 +278,8 @@ public static partial class AdminPageScripts
         const chips = [];
         if (account.online) chips.push(chip(t("common.online"), "good"));
         if (account.banned) chips.push(chip(t("common.banned"), "bad"));
+        if ((account.risk_score || 0) >= 65) chips.push(chip(`${t("nav.risk")} ${account.risk_score}`, "bad"));
+        else if ((account.risk_score || 0) >= 35) chips.push(chip(`${t("nav.risk")} ${account.risk_score}`, "warn"));
         if (!account.email_verified) chips.push(chip(t("accounts.chip_unverified"), "warn"));
         if (!account.has_password) chips.push(chip(t("accounts.chip_no_password"), "warn"));
         if (!chips.length) chips.push(chip(t("common.ok"), "subtle"));
@@ -314,7 +320,7 @@ public static partial class AdminPageScripts
           return;
         }
 
-        const tabs = ["profile", "access", "security", "player", "mail", "danger"];
+        const tabs = ["profile", "player", "gm", "mail", "access", "security", "danger"];
         host.classList.toggle("danger-zone", accountsState.tab === "danger");
         host.innerHTML = String(html`
           <div class="panel-head">
@@ -323,15 +329,19 @@ public static partial class AdminPageScripts
               <div class="muted small">UID ${account.uid} &middot; ${account.email}</div>
             </div>
             <span class="chip-list">
+              <button class="btn primary small" type="button" data-open-strike="${account.uid}">精准打击</button>
+              <button class="btn ghost small" type="button" data-open-risk="${account.uid}">${t("nav.risk")}: ${account.risk_score || 0}</button>
               ${chip(account.online ? t("common.online") : t("common.offline"), account.online ? "good" : "subtle")}
               ${account.banned ? chip(t("common.banned"), "bad") : ""}
             </span>
           </div>
           <div class="tabs" role="tablist">
-            ${tabs.map(tab => html`<button class="tab ${accountsState.tab === tab ? "active" : ""} ${tab === "danger" ? "tab-danger" : ""}" type="button" role="tab" data-tab="${tab}">${t(`accounts.tab.${tab}`)}</button>`)}
+            ${tabs.map(tab => html`<button class="tab ${accountsState.tab === tab ? "active" : ""} ${tab === "danger" ? "tab-danger" : ""}" type="button" role="tab" aria-selected="${accountsState.tab === tab ? "true" : "false"}" data-tab="${tab}">${t(`accounts.tab.${tab}`)}</button>`)}
           </div>
           <div class="panel-body">${renderAccountTab(account)}</div>`);
 
+        $("[data-open-strike]", host)?.addEventListener("click", () => openPreciseStrikeDialog("account", String(account.uid), null, () => refreshAccounts(account.uid)));
+        $("[data-open-risk]", host)?.addEventListener("click", () => navigate("risk", { id: account.uid }));
         on(host, "[data-tab]", "click", event => {
           accountsState.tab = event.currentTarget.dataset.tab;
           renderAccountEditor();
@@ -412,6 +422,7 @@ public static partial class AdminPageScripts
           case "access": return renderAccountAccessTab(account);
           case "security": return renderAccountSecurityTab(account);
           case "player": return renderAccountPlayerTab(account);
+          case "gm": return renderAccountGmWorkshopTab(account);
           case "mail": return renderAccountMailTab(account);
           case "danger": return renderAccountDangerTab(account);
           default: return renderAccountProfileTab(account);
@@ -441,9 +452,15 @@ public static partial class AdminPageScripts
             </div>
             <div class="actions wide">
               <button class="btn primary" type="submit">${t("accounts.save_profile")}</button>
+              <button class="btn ghost" type="button" data-open-gm-tab>${t("accounts.tab.gm")}</button>
               <button class="btn ghost" type="button" data-open-command="${account.uid}" ${account.online ? "" : "disabled"}>${t("common.run_command")}</button>
               <button class="btn ghost" type="button" data-open-mail="${account.uid}">${t("accounts.compose_mail")}</button>
             </div>
+          </form>
+          <form id="acc-meta-form" class="form-grid" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
+            <label class="field"><span>管理员标签（逗号分隔）</span><input id="edit-tags" value="${account.tags || ""}" placeholder="如 VIP, 重点观察, 测试号"></label>
+            <label class="field"><span>管理员备注</span><input id="edit-admin-note" value="${account.admin_note || ""}" maxlength="240" placeholder="内部风控或运维备注"></label>
+            <div class="actions wide"><button class="btn ghost small" type="submit">保存标签与备注</button></div>
           </form>`;
       }
 
@@ -523,6 +540,7 @@ public static partial class AdminPageScripts
         if (player.error) return html`<div class="empty bad">${player.error}</div>`;
         const data = player.data;
         if (!data.exists) return emptyState(t("accounts.player_missing"));
+        const subTab = gmWorkshopState.assetTab || "avatars";
 
         return html`
           <div class="stack">
@@ -536,33 +554,86 @@ public static partial class AdminPageScripts
             </div>
             <div class="kv-grid">
               ${kv(t("common.nickname"), data.name || t("common.none"))}
-              ${kv(t("player.signature"), data.signature || t("common.none"))}
               ${kv(t("player.status"), html`<span class="chip-list">${chip(data.online ? t("common.online") : t("common.offline"), data.online ? "good" : "subtle")}${data.in_battle ? chip(t("sessions.battle"), "warn") : ""}${data.in_raid ? chip(t("sessions.raid"), "accent") : ""}</span>`)}
               ${kv(t("sessions.scene"), `${data.plane_id} / ${data.floor_id} / ${data.entry_id}`, { mono: true })}
               ${kv(t("sessions.last_active"), data.last_active ? `${fmt.unix(data.last_active)} (${fmt.relative(data.last_active)})` : t("common.never"))}
               ${kv(t("player.month_card"), data.month_card_expire > 0 ? fmt.unix(data.month_card_expire) : t("common.none"))}
-              ${kv(t("player.fake_time"), data.fake_time_date > 0 ? data.fake_time_date : t("common.off"))}
-              ${kv(t("player.head_icon"), data.head_icon, { mono: true })}
-              ${kv(t("player.language"), data.language || t("common.none"))}
               ${kv(t("player.missions"), t("player.missions_value", { finished: data.finished_main_missions, running: data.running_main_missions }))}
-              ${kv(t("player.inventory"), t("player.inventory_value", { materials: data.material_count, equipment: data.equipment_count, relics: data.relic_count }))}
-              ${kv(t("accounts.tab.mail"), data.mail_count)}
             </div>
-            <div class="section-title">${t("sessions.lineup")}</div>
-            ${data.lineup?.length ? html`<span class="chip-list">${data.lineup.map(id => chip(handbook.label("Avatar", id), "accent"))}</span>` : emptyState(t("common.none"))}
-            <div class="section-title">${t("player.avatars", { count: data.avatar_count })}</div>
-            ${data.avatars?.length ? html`
+
+            <div class="row space-between">
+              <div class="segmented">
+                <button type="button" class="${subTab === "avatars" ? "active" : ""}" data-asset-sub="avatars">角色 (${data.avatar_count})</button>
+                <button type="button" class="${subTab === "equipment" ? "active" : ""}" data-asset-sub="equipment">光锥 (${data.equipment_count})</button>
+                <button type="button" class="${subTab === "relics" ? "active" : ""}" data-asset-sub="relics">遗器 (${data.relic_count})</button>
+                <button type="button" class="${subTab === "materials" ? "active" : ""}" data-asset-sub="materials">材料 (${data.material_count})</button>
+              </div>
+              <div class="row">
+                <button class="btn primary small" type="button" data-open-gm-tab>进入 GM 工坊</button>
+                <button class="btn ghost small" type="button" id="acc-player-refresh">${t("common.refresh")}</button>
+              </div>
+            </div>
+
+            ${subTab === "avatars" ? (data.avatars?.length ? html`
               <div class="table-wrap short">
                 <table>
-                  <thead><tr><th class="w-uid">ID</th><th>${t("common.name")}</th><th class="w-sm">${t("common.level")}</th><th class="w-sm">${t("player.promotion")}</th><th class="w-sm">${t("player.eidolon")}</th></tr></thead>
-                  <tbody>${data.avatars.map(avatar => html`<tr><td class="mono">${avatar.id}</td><td>${handbook.name("Avatar", avatar.id) || html`<span class="muted">-</span>`}</td><td>${avatar.level}</td><td>${avatar.promotion}</td><td>${avatar.rank}</td></tr>`)}</tbody>
+                  <thead><tr><th class="w-uid">ID</th><th>${t("common.name")}</th><th>练度</th><th>光锥与遗器</th><th class="w-actions">快捷养成</th></tr></thead>
+                  <tbody>${data.avatars.map(av => html`
+                    <tr>
+                      <td class="mono">${av.id}</td>
+                      <td><strong>${av.name || handbook.name("Avatar", av.id) || `Avatar #${av.id}`}</strong> ${av.in_lineup ? chip("编队", "good") : ""}</td>
+                      <td>Lv.${av.level} · 晋阶${av.promotion} · E${av.rank}</td>
+                      <td class="small muted">${av.equip_id ? `${av.equip_name || handbook.name("Item", av.equip_id) || `#${av.equip_id}`} (Lv.${av.equip_level} 叠${av.equip_rank})` : "无光锥"} · 遗器 ${av.relic_count}/6</td>
+                      <td class="row-actions">
+                        <button class="btn ghost small" type="button" data-av-max="${av.id}">满级满魂满行迹</button>
+                        <button class="btn primary small" type="button" data-av-6pc="${av.id}">毕业6件套</button>
+                      </td>
+                    </tr>`)}</tbody>
                 </table>
-              </div>` : emptyState(t("common.none"))}
-            <div class="actions">
-              <button class="btn ghost" type="button" id="acc-player-refresh">${t("common.refresh")}</button>
-              <button class="btn ghost" type="button" data-open-command="${account.uid}" ${data.online ? "" : "disabled"}>${t("common.run_command")}</button>
-              <button class="btn ghost" type="button" data-open-mail="${account.uid}">${t("accounts.compose_mail")}</button>
-            </div>
+              </div>` : emptyState(t("common.none"))) : ""}
+
+            ${subTab === "equipment" ? (data.equipment_items?.length ? html`
+              <div class="table-wrap short">
+                <table>
+                  <thead><tr><th class="w-uid">实例</th><th>光锥</th><th>等级 / 叠影</th><th>穿戴者</th><th class="w-actions"></th></tr></thead>
+                  <tbody>${data.equipment_items.map(eq => html`
+                    <tr>
+                      <td class="mono">#${eq.unique_id}</td>
+                      <td><strong>${eq.name || handbook.name("Item", eq.item_id) || `#${eq.item_id}`}</strong> <span class="mono muted">(${eq.item_id})</span></td>
+                      <td>Lv.${eq.level} · 叠影 ${eq.rank}</td>
+                      <td>${eq.equip_avatar ? (handbook.label("Avatar", eq.equip_avatar)) : html`<span class="muted">未穿戴</span>`}</td>
+                      <td class="row-actions"><button class="btn ghost small" type="button" data-eq-max="${eq.unique_id}">拉满Lv80叠5</button></td>
+                    </tr>`)}</tbody>
+                </table>
+              </div>` : emptyState(t("common.none"))) : ""}
+
+            ${subTab === "relics" ? (data.relic_items?.length ? html`
+              <div class="table-wrap short">
+                <table>
+                  <thead><tr><th>遗器</th><th>主词条</th><th>副词条明细</th><th>穿戴</th></tr></thead>
+                  <tbody>${data.relic_items.map(rl => html`
+                    <tr>
+                      <td><strong>${rl.name || handbook.name("Item", rl.item_id) || `#${rl.item_id}`}</strong> <span class="chip subtle">+${rl.level}</span></td>
+                      <td>${propLabel(rl.main_prop) || `#${rl.main_affix}`}</td>
+                      <td class="small">${(rl.subs || []).map(s => `${propLabel(s.prop)}×${s.count}`).join(" · ") || "-"}</td>
+                      <td class="small">${rl.equip_avatar ? handbook.label("Avatar", rl.equip_avatar) : html`<span class="muted">-</span>`}</td>
+                    </tr>`)}</tbody>
+                </table>
+              </div>` : emptyState(t("common.none"))) : ""}
+
+            ${subTab === "materials" ? (data.material_items?.length ? html`
+              <div class="table-wrap short">
+                <table>
+                  <thead><tr><th class="w-uid">ID</th><th>物品名称</th><th>持有数量</th><th class="w-actions"></th></tr></thead>
+                  <tbody>${data.material_items.map(m => html`
+                    <tr>
+                      <td class="mono">${m.item_id}</td>
+                      <td>${m.name || handbook.name("Item", m.item_id) || `#${m.item_id}`}</td>
+                      <td class="mono"><strong>${fmt.number(m.count)}</strong></td>
+                      <td class="row-actions"><button class="btn ghost small" type="button" data-mat-add="${m.item_id}">+100</button></td>
+                    </tr>`)}</tbody>
+                </table>
+              </div>` : emptyState(t("common.none"))) : ""}
           </div>`;
       }
 
@@ -663,11 +734,37 @@ public static partial class AdminPageScripts
       function bindAccountTab(host, account) {
         on(host, "[data-block-kind]", "click", event => {
           const data = event.currentTarget.dataset;
-          navigate("blocks", { kind: data.blockKind, ...(data.blockKey ? { identity_key: data.blockKey } : { value: data.blockValue }) });
+          navigate("risk", { view: "rules", kind: data.blockKind, ...(data.blockKey ? { identity_key: data.blockKey } : { value: data.blockValue }) });
         });
-        on(host, "[data-open-blocks]", "click", () => navigate("blocks"));
+        on(host, "[data-open-blocks]", "click", () => navigate("risk", { view: "rules" }));
         on(host, "[data-open-command]", "click", event => navigate("commands", { target: event.currentTarget.dataset.openCommand }));
         on(host, "[data-open-mail]", "click", event => navigate("mail", { uid: event.currentTarget.dataset.openMail }));
+        on(host, "[data-open-gm-tab]", "click", () => {
+          accountsState.tab = "gm";
+          renderAccountEditor();
+        });
+        on(host, "[data-asset-sub]", "click", ev => {
+          gmWorkshopState.assetTab = ev.currentTarget.dataset.assetSub;
+          renderAccountEditor();
+        });
+        on(host, "[data-av-max]", "click", ev => runPlayerGm(account.uid, ev.currentTarget, { action: "upgrade_avatar", avatar_id: Number(ev.currentTarget.dataset.avMax), mode: "max" }));
+        on(host, "[data-av-6pc]", "click", ev => runPlayerGm(account.uid, ev.currentTarget, { action: "build_avatar_relics", avatar_id: Number(ev.currentTarget.dataset.av6pc), auto_equip: true }));
+        on(host, "[data-eq-max]", "click", ev => runPlayerGm(account.uid, ev.currentTarget, { action: "upgrade_equipment", unique_id: Number(ev.currentTarget.dataset.eqMax), level: 80, rank: 5 }));
+        on(host, "[data-mat-add]", "click", ev => runPlayerGm(account.uid, ev.currentTarget, { action: "grant_item", item_id: Number(ev.currentTarget.dataset.matAdd), count: 100 }));
+        if (accountsState.tab === "gm") bindAccountGmWorkshopTab(host, account);
+
+        const metaForm = $("#acc-meta-form", host);
+        if (metaForm) {
+          metaForm.addEventListener("submit", async ev => {
+            ev.preventDefault();
+            const tags = $("#edit-tags", host).value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+            const note = $("#edit-admin-note", host).value.trim();
+            await run($("button[type=submit]", metaForm), async () => {
+              await api(`/admin/api/risk/accounts/${account.uid}/metadata`, { method: "POST", body: { tags, note } });
+              await refreshAccounts(account.uid);
+            }, t("common.saved"));
+          });
+        }
 
         const profileForm = $("#acc-profile-form", host);
         if (profileForm) {

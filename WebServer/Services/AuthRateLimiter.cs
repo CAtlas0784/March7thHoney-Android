@@ -13,7 +13,8 @@ public enum AuthRateLimitAction
 {
     Registration,
     Login,
-    Email
+    Email,
+    RegistrationEmail
 }
 
 public static class AuthRateLimiter
@@ -174,6 +175,8 @@ public static class AuthRateLimiter
         }
 
         result = BlockedResult(blockedFor);
+        AccountRiskHelper.RecordRateLimited(action.ToString(), context.Connection.RemoteIpAddress?.ToString(),
+            accountIdentifier);
         return true;
     }
 
@@ -181,7 +184,8 @@ public static class AuthRateLimiter
         IEnumerable<string>? identityKeys, out IResult result)
     {
         result = default!;
-        if (!IdentityBlockHelper.TryGetActiveBan(identityKeys, out var block))
+        var isReg = action is AuthRateLimitAction.Registration or AuthRateLimitAction.RegistrationEmail;
+        if (!IdentityBlockHelper.TryGetActiveBan(identityKeys, out var block, registration: isReg))
             return false;
 
         AccountBanHelper.LogRejection($"{action}:{context.Request.Path}", null, block, identityKeys);
@@ -205,8 +209,8 @@ public static class AuthRateLimiter
                 Math.Max(option.LoginRateLimitMaxRequests, 1),
                 Math.Max(option.LoginRateLimitWindowSeconds, 1),
                 Math.Max(option.LoginRateLimitBlockSeconds, 1)),
-            AuthRateLimitAction.Email => new RateLimitRule(
-                option.EmailRateLimitEnabled,
+            AuthRateLimitAction.Email or AuthRateLimitAction.RegistrationEmail => new RateLimitRule(
+                action == AuthRateLimitAction.RegistrationEmail || option.EmailRateLimitEnabled,
                 Math.Max(option.EmailRateLimitMaxRequests, 1),
                 Math.Max(option.EmailRateLimitWindowSeconds, 1),
                 Math.Max(option.EmailRateLimitBlockSeconds, 1)),

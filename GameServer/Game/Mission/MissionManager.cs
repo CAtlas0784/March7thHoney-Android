@@ -950,9 +950,9 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
                 if (handler != null)
                     await handler.HandleMissionFinishType(Player, mission, arg);
 
-        foreach (var quest in Player.QuestManager?.GetRunningQuest() ?? [])
+        foreach (var questId in Player.QuestManager?.GetRunningQuestIds() ?? [])
         {
-            var excel = GameData.QuestDataData.GetValueOrDefault(quest.QuestId);
+            var excel = GameData.QuestDataData.GetValueOrDefault(questId);
             if (excel == null) continue;
             var finishWay = GameData.FinishWayData.GetValueOrDefault(excel.FinishWayID);
             if (finishWay == null) continue;
@@ -1005,16 +1005,16 @@ public partial class MissionManager(PlayerInstance player) : BasePlayerManager<M
                     handled = true;
                 }
 
-        foreach (var quest in Player.QuestManager?.GetRunningQuest() ?? [])
+        foreach (var questId in Player.QuestManager?.GetRunningQuestIds() ?? [])
         {
-            var excel = GameData.QuestDataData.GetValueOrDefault(quest.QuestId);
+            var excel = GameData.QuestDataData.GetValueOrDefault(questId);
             if (excel == null) continue;
             var finishWay = GameData.FinishWayData.GetValueOrDefault(excel.FinishWayID);
             if (finishWay == null) continue;
             if (finishWay.FinishType == MissionFinishTypeEnum.Talk)
                 if (finishWay.ParamStr1 == talkString)
                 {
-                    await Player.QuestManager!.FinishQuest(quest.QuestId);
+                    await Player.QuestManager!.FinishQuest(questId);
                     handled = true;
                 }
         }

@@ -10,6 +10,7 @@ public static partial class PlayerConsoleScripts
 
       registerView({
         id: "reference",
+        hidden: true,
         render(root) {
           renderReference(root);
         }

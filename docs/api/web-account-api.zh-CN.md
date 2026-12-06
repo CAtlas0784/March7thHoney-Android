@@ -8,6 +8,20 @@
 
 网站负责注册、邮箱验证和邀请码，本接口只把「已验证的网站用户」变成一个能登录游戏的账号。实现见 `WebServer/Controllers/WebAccountRoutes.cs`，回归见 [账号安全回归](../testing/auth-regression.zh-CN.md)。
 
+`POST /external/web-account/v1/accounts/{uid}/bind` 接收当前网站用户的稳定 UUID（`owner`）、网站已验证邮箱
+（`email`，不能取自玩家表单）以及原游戏 `password`。网站按用户和 UID 串行认领；服务端拒绝错误凭据、其他归属、
+不同的已验证邮箱、邮箱冲突、封禁或删除中的账号。同一人可安全重试，不建号、不改密码、存档或封禁。
+
+`ServerOption.Auth.LegacyEmailBindingStartsAt` 为固定开放时刻（UTC Unix 秒，0 表示停用），
+`status.data.binding_deadline` 为 14 天后的截止时刻。`LegacyEmailBindingUrl` 指向 HTTPS 补绑入口。
+关闭期限后，老账号可照常游戏；`RequireEmailCodeForRegistration` 单独控制新注册验证。
+仅绑定游戏邮箱时，登录 `/player/index.html#email`。同源浏览器会话向 `/player/email/code` 请求验证码，
+再向 `/player/email/bind` 提交邮箱、挑战号、8 位验证码和当前密码。验证码 10 分钟有效，不创建网站绑定、
+不替换已验证邮箱，也不改游戏凭据和存档。
+到期后，尚无真实已验证邮箱的老账号无法继续游戏或复用旧令牌，仍可补绑恢复。重启不重算期限，
+也不要打开全局 `RequireVerifiedEmailForLogin`。上线前备份程序、配置、两端数据库和网站；回滚程序与配置，
+不要用旧库覆盖上线后产生的存档或绑定。
+
 ## 配置
 
 `Config.json` → `ServerOption.Auth`：
