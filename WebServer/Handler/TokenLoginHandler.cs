@@ -1,5 +1,6 @@
 using March7thHoney.Database.Account;
 using System.Text.Json;
+using March7thHoney.Util;
 using March7thHoney.WebServer.Http;
 using March7thHoney.WebServer.Objects;
 using Microsoft.AspNetCore.Http;
@@ -10,6 +11,18 @@ public class TokenLoginHandler
 {
     public IResult HandleShieldVerify(string uid, string token, IReadOnlyCollection<string> identityKeys)
     {
+        if (ConfigManager.Config.ServerOption.LocalhostMode)
+        {
+            var local = AccountHelper.EnsureLocalhostAccount();
+            var localToken = local.GenerateDispatchToken();
+            return Results.Json(LoginResJson.Success(
+                local.Uid.ToString(),
+                local.Username ?? "local",
+                local.Email ?? string.Empty,
+                true,
+                localToken));
+        }
+
         if (!int.TryParse(uid, out var parsedUid))
             return Results.Json(LoginResJson.Error(WebConstants.RetcodeFailed, "Game account cache information error"));
 
@@ -39,6 +52,18 @@ public class TokenLoginHandler
     public IResult HandlePassportVerify(string mid, string token, bool refresh,
         IReadOnlyCollection<string> identityKeys)
     {
+        if (ConfigManager.Config.ServerOption.LocalhostMode)
+        {
+            var local = AccountHelper.EnsureLocalhostAccount();
+            var localToken = local.GenerateDispatchToken();
+            return BuildJson(PassportLoginResJson.Success(
+                local.Uid.ToString(),
+                local.Username ?? "local",
+                local.Email ?? string.Empty,
+                true,
+                localToken));
+        }
+
         if (!int.TryParse(mid, out var uid))
             return BuildJson(PassportLoginResJson.Error(WebConstants.RetcodeFailed, "Account not found"));
 

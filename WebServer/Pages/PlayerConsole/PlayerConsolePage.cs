@@ -25,6 +25,15 @@ public static class PlayerConsolePage
         var serverNameJson = JsonSerializer.Serialize(displayName, WebJsonContext.Default.String);
         var languageJson = JsonSerializer.Serialize(serverLanguage, WebJsonContext.Default.String);
         var versionJson = JsonSerializer.Serialize(GameConstants.GAME_VERSION, WebJsonContext.Default.String);
+        var loginLinks = ConfigManager.Config.ServerOption.LocalhostMode
+            ? string.Empty
+            : $$"""
+      <div class="login-links">
+        {{bindingNotice}}
+        <a href="/login-platform/register.html" data-i18n="login.register">Create account</a>
+        <a href="/login-platform/forgot-password.html" data-i18n="login.forgot">Forgot password</a>
+      </div>
+""";
 
         return $$"""
 <!doctype html>
@@ -71,11 +80,7 @@ public static class PlayerConsolePage
         <button class="btn primary block" type="submit" data-i18n="login.submit">Sign in</button>
         <p id="login-message" class="message" role="status" aria-live="polite"></p>
       </form>
-      <div class="login-links">
-        {{bindingNotice}}
-        <a href="/login-platform/register.html" data-i18n="login.register">Create account</a>
-        <a href="/login-platform/forgot-password.html" data-i18n="login.forgot">Forgot password</a>
-      </div>
+{{loginLinks}}
       <div class="login-foot">
         <div class="lang-switch" role="group" aria-label="Language">
           <button type="button" data-lang="zh-CN">中文</button>

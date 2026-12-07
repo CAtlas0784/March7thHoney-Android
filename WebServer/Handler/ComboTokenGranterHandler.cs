@@ -14,6 +14,15 @@ public class ComboTokenGranterHandler
     public IResult Handle(int app_id, int channel_id, string data, string device, string sign,
         IReadOnlyCollection<string> identityKeys)
     {
+        var res = new ComboTokenResJson();
+        if (ConfigManager.Config.ServerOption.LocalhostMode)
+        {
+            var local = AccountHelper.EnsureLocalhostAccount();
+            res.message = "OK";
+            res.data = new ComboTokenResJson.LoginData(local.Uid.ToString(), local.GenerateComboToken());
+            return Results.Json(res);
+        }
+
         LoginTokenData? tokenData = null;
         try
         {
@@ -23,7 +32,6 @@ public class ComboTokenGranterHandler
         {
             // Malformed client payload — treated as missing (handled as null below).
         }
-        var res = new ComboTokenResJson();
         if (tokenData == null)
         {
             Logger.Debug($"Failed to deserialize combo login payload. raw_len={data?.Length ?? 0}");

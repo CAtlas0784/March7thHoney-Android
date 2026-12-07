@@ -222,6 +222,17 @@ public static class DispatchRoutes
 
     private static IResult LoginPlatform(HttpContext ctx, string? pagePath)
     {
+        if (Config.ServerOption.LocalhostMode)
+        {
+            return Results.Text("""
+                <!doctype html>
+                <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+                <title>Localhost Mode</title>
+                <style>body{font-family:system-ui,sans-serif;background:#11131a;color:#e8ecf4;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px}main{max-width:420px;background:#1a1e29;border:1px solid #2b3144;border-radius:14px;padding:24px;text-align:center}h1{font-size:18px;margin:0 0 8px}p{color:#a8b2c8;font-size:14px;line-height:1.5;margin:0}</style>
+                </head><body><main><h1>Localhost Auto-Login Active</h1><p>Account creation is disabled. Enter any username and password in the game to sign in directly to UID 10001.</p></main></body></html>
+                """, "text/html; charset=utf-8");
+        }
+
         if (string.IsNullOrWhiteSpace(pagePath))
             return Results.Redirect($"/login-platform/index.html{ctx.Request.QueryString}");
 
@@ -348,6 +359,9 @@ public static class DispatchRoutes
 
     private static async Task<IResult> SendVerificationEmail(HttpContext ctx, SendVerificationEmailReqJson? req)
     {
+        if (Config.ServerOption.LocalhostMode)
+            return WebResults.SdkError("Email verification is disabled in localhost mode");
+
         req ??= new SendVerificationEmailReqJson();
         var identityKeys = LoginIdentityContextFactory.Build(ctx.Request);
         if (AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Email, identityKeys,
@@ -359,11 +373,17 @@ public static class DispatchRoutes
 
     private static IResult VerifyEmail(string? uid, string? token)
     {
+        if (Config.ServerOption.LocalhostMode)
+            return WebResults.SdkError("Email verification is disabled in localhost mode");
+
         return new AccountRecoveryHandler().VerifyEmail(uid, token);
     }
 
     private static async Task<IResult> ForgotPassword(HttpContext ctx, ForgotPasswordReqJson? req)
     {
+        if (Config.ServerOption.LocalhostMode)
+            return WebResults.SdkError("Password recovery is disabled in localhost mode");
+
         req ??= new ForgotPasswordReqJson();
         var identityKeys = LoginIdentityContextFactory.Build(ctx.Request);
         if (AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Email, identityKeys,
@@ -375,6 +395,9 @@ public static class DispatchRoutes
 
     private static IResult ResetPassword(HttpContext ctx, ResetPasswordReqJson? req)
     {
+        if (Config.ServerOption.LocalhostMode)
+            return WebResults.SdkError("Password reset is disabled in localhost mode");
+
         req ??= new ResetPasswordReqJson();
         var identityKeys = LoginIdentityContextFactory.Build(ctx.Request);
         if (AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Email, identityKeys, req.uid, out var limited))
@@ -385,6 +408,11 @@ public static class DispatchRoutes
 
     private static bool TryRejectLogin(HttpContext ctx, IReadOnlyCollection<string> keys, string account, out IResult result)
     {
+        if (Config.ServerOption.LocalhostMode)
+        {
+            result = default!;
+            return false;
+        }
         if (AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Login, keys, account, out result)) return true;
         return Config.ServerOption.AutoCreateUser && AccountData.GetAccountByLoginIdentifier(account) == null &&
                AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Registration, keys, account, out result);
@@ -393,6 +421,12 @@ public static class DispatchRoutes
     private static IResult ShieldLogin(HttpContext ctx, LoginReqJson req)
     {
         Debug($"shield login: account_len={req.account?.Length ?? 0} is_crypto={req.is_crypto}");
+        if (Config.ServerOption.LocalhostMode)
+        {
+            var identity = LoginIdentityContextFactory.Build(ctx.Request, req.device, req.device_id, req.device_fp);
+            return new UsernameLoginHandler().HandleShieldLogin(req.account ?? "local", req.password ?? "localhost", identity);
+        }
+
         var useRsa = Config.WebSecurity.EnableRsaLoginDecrypt && req.is_crypto;
         var (account, password, decryptFailed) = LoginCryptoHelper.TryDecryptCredentialsStrict(
             req.account, req.password, useRsa, requireEncryptedPassword: req.is_crypto);
@@ -408,6 +442,12 @@ public static class DispatchRoutes
     private static IResult PassportLogin(HttpContext ctx, PassportLoginReqJson req)
     {
         Debug($"appLoginByPassword: account_len={req.account?.Length ?? 0}");
+        if (Config.ServerOption.LocalhostMode)
+        {
+            var identity = LoginIdentityContextFactory.Build(ctx.Request, req.device, req.device_id, req.device_fp);
+            return new UsernameLoginHandler().HandlePassportLogin(req.account ?? "local", req.password ?? "localhost", identity);
+        }
+
         var (account, password, decryptFailed) = LoginCryptoHelper.TryDecryptCredentialsStrict(
             req.account, req.password, Config.WebSecurity.EnableRsaLoginDecrypt);
         if (decryptFailed)
@@ -423,24 +463,32 @@ public static class DispatchRoutes
     {
         Debug($"shield verify: uid={req.uid} token_len={(req.token?.Length ?? 0)}");
         var identityKeys = LoginIdentityContextFactory.Build(ctx.Request);
-        if (AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Login, identityKeys, null, out var limited))
+        if (!Config.ServerOption.LocalhostMode &&
+            AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Login, identityKeys, null, out var limited))
             return limited;
-        return new TokenLoginHandler().HandleShieldVerify(req.uid!, req.token!, identityKeys);
+        return new TokenLoginHandler().HandleShieldVerify(req.uid ?? string.Empty, req.token ?? string.Empty, identityKeys);
     }
 
     private static IResult LoginV2(HttpContext ctx, LoginV2ReqJson req)
     {
         Debug($"combo login v2: app_id={req.app_id} channel_id={req.channel_id} data_len={(req.data?.Length ?? 0)}");
         var identityKeys = LoginIdentityContextFactory.Build(ctx.Request, req.device, req.data);
-        if (AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Login, identityKeys, null, out var limited))
+        if (!Config.ServerOption.LocalhostMode &&
+            AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Login, identityKeys, null, out var limited))
             return limited;
-        return new ComboTokenGranterHandler().Handle(req.app_id, req.channel_id, req.data!, req.device!, req.sign!,
+        return new ComboTokenGranterHandler().Handle(req.app_id, req.channel_id, req.data ?? string.Empty, req.device ?? string.Empty, req.sign ?? string.Empty,
             identityKeys);
     }
 
     private static IResult LegacyPassportLogin(HttpContext ctx, PassportLoginReqJson req)
     {
         Debug($"ma loginByPassword: account_len={req.account?.Length ?? 0}");
+        if (Config.ServerOption.LocalhostMode)
+        {
+            var identity = LoginIdentityContextFactory.Build(ctx.Request, req.device, req.device_id, req.device_fp);
+            return new UsernameLoginHandler().HandleLegacyPassportLogin(req.account ?? "local", req.password ?? "localhost", identity);
+        }
+
         var (account, password, decryptFailed) = LoginCryptoHelper.TryDecryptCredentialsStrict(
             req.account, req.password, Config.WebSecurity.EnableRsaLoginDecrypt);
         if (decryptFailed)
@@ -457,9 +505,10 @@ public static class DispatchRoutes
     {
         Debug($"ma verify: mid={req.mid}, token_len={(req.token.token?.Length ?? 0)} refresh={req.refresh}");
         var identityKeys = LoginIdentityContextFactory.Build(ctx.Request);
-        if (AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Login, identityKeys, null, out var limited))
+        if (!Config.ServerOption.LocalhostMode &&
+            AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Login, identityKeys, null, out var limited))
             return limited;
-        return new TokenLoginHandler().HandlePassportVerify(req.mid!, req.token.token!, req.refresh, identityKeys);
+        return new TokenLoginHandler().HandlePassportVerify(req.mid ?? string.Empty, req.token.token ?? string.Empty, req.refresh, identityKeys);
     }
 
     private static IResult PassportSTokenVerify(HttpContext ctx, PassportSTokenVerifyReqJson? req)
@@ -468,7 +517,8 @@ public static class DispatchRoutes
         var mid = req.mid ?? string.Empty;
         var stoken = req.stoken ?? string.Empty;
         var identityKeys = LoginIdentityContextFactory.Build(ctx.Request);
-        if (AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Login, identityKeys, null, out var limited))
+        if (!Config.ServerOption.LocalhostMode &&
+            AuthRateLimiter.TryReject(ctx, AuthRateLimitAction.Login, identityKeys, null, out var limited))
             return limited;
         return new TokenLoginHandler().HandlePassportVerify(mid, stoken, req.refresh, identityKeys);
     }
@@ -507,9 +557,10 @@ public static class DispatchRoutes
         var gameTokenExpiresIn = Math.Max(Config.ServerOption.Auth.ComboTokenExpireMinutes, 1) * 60;
 
         var tp = new ThirdpartyLoginConfig("TK_GAME_TOKEN", gameTokenExpiresIn);
+        var disableReg = Config.ServerOption.LocalhostMode || !Config.ServerOption.Auth.EnableRegistration;
         var data = new LoadConfigData(
             24, "hkrpg_global", "PC", "I_IDENTITY", false, "",
-            "S_NORMAL", "崩坏RPG", !Config.ServerOption.Auth.EnableRegistration, false,
+            "S_NORMAL", "崩坏RPG", disableReg, false,
             ["fb", "tw", "gl", "ap"], false, false, [], false,
             new ThirdpartyLoginConfigs(tp, tp, tp, tp), false, false,
             [], false, false);

@@ -1,0 +1,21 @@
+<Project>
+  <!-- ASP.NET Core ships no android-* runtime pack; reference the pure-IL managed assemblies from linux-arm64. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
+    <PackageDownload Include="Microsoft.AspNetCore.App.Runtime.linux-arm64" Version="[10.0.15]" />
+    <Reference Include="$(NuGetPackageRoot)microsoft.aspnetcore.app.runtime.linux-arm64/10.0.15/runtimes/linux-arm64/lib/net10.0/Microsoft.*.dll">
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="$(NuGetPackageRoot)microsoft.aspnetcore.app.runtime.linux-arm64/10.0.15/runtimes/linux-arm64/lib/net10.0/System.Diagnostics.EventLog.dll">
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="$(NuGetPackageRoot)microsoft.aspnetcore.app.runtime.linux-arm64/10.0.15/runtimes/linux-arm64/lib/net10.0/System.Formats.Cbor.dll">
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="$(NuGetPackageRoot)microsoft.aspnetcore.app.runtime.linux-arm64/10.0.15/runtimes/linux-arm64/lib/net10.0/System.Security.Cryptography.Xml.dll">
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="$(NuGetPackageRoot)microsoft.aspnetcore.app.runtime.linux-arm64/10.0.15/runtimes/linux-arm64/lib/net10.0/System.Threading.RateLimiting.dll">
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

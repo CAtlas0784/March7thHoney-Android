@@ -20,119 +20,129 @@ public class HandlerPlayerGetTokenCsReq : Handler
         var req = PlayerGetTokenCsReq.Parser.ParseFrom(data);
         _logger.Debug(
             $"PlayerGetToken requested. remote={connection.RemoteEndPoint} account_uid={req.AccountUid} token_len={req.Token?.Length ?? 0}");
-        if (!int.TryParse(req.AccountUid, out var requestedUid) || string.IsNullOrWhiteSpace(req.Token))
-        {
-            _logger.Debug(
-                $"PlayerGetToken rejected invalid request. remote={connection.RemoteEndPoint} account_uid={req.AccountUid} token_len={req.Token?.Length ?? 0}");
-            await connection.SendPacket(new PacketPlayerGetTokenScRsp(0, Retcode.RetNotInWhiteList));
-            return;
-        }
 
-        // Validate the game login token before creating a player session.
         int uid;
-        var connectionIdentity = AccountBanHelper.BuildIdentityKeys([], connection.RemoteEndPoint.Address.ToString());
-        if (IdentityBlockHelper.TryGetActiveBan(connectionIdentity, out var networkBan))
+        if (ConfigManager.Config.ServerOption.LocalhostMode)
         {
-            AccountBanHelper.LogRejection("player_get_token", requestedUid, networkBan, connectionIdentity);
-            await connection.SendPacket(new PacketPlayerGetTokenScRsp(0, Retcode.RetNotInWhiteList,
-                AccountBanHelper.ToBlackInfo(networkBan), networkBan.FormatLoginMessage()));
-            return;
-        }
-
-        if (ConfigManager.Config.ServerOption.ServerConfig.RunDispatch ||
-            string.IsNullOrEmpty(ConfigManager.Config.ServerOption.ServerConfig.FromDispatchBaseUrl))
-        {
-            var account = DatabaseHelper.Instance?.GetInstance<AccountData>(requestedUid);
-            if (account == null)
-            {
-                _logger.Debug($"PlayerGetToken rejected missing account. remote={connection.RemoteEndPoint} uid={requestedUid}");
-                await connection.SendPacket(new PacketPlayerGetTokenScRsp(0, Retcode.RetNotInWhiteList));
-                return;
-            }
-
-            var isDispatchToken = account.ValidateDispatchToken(req.Token);
-            var isComboToken = account.ValidateComboToken(req.Token);
-            if (!isDispatchToken && !isComboToken)
-            {
-                _logger.Debug(
-                    $"PlayerGetToken rejected invalid token. remote={connection.RemoteEndPoint} uid={requestedUid} token_len={req.Token?.Length ?? 0}");
-                await connection.SendPacket(new PacketPlayerGetTokenScRsp(0, Retcode.RetNotInWhiteList));
-                return;
-            }
-
-            var identityKeys = AccountBanHelper.BuildIdentityKeys([],
-                connection.RemoteEndPoint.Address.ToString());
-            if (AccountBanHelper.TryGetActiveBan(account, identityKeys, out var banStatus, "player_get_token"))
-            {
-                account.ClearLoginTokens();
-                await connection.SendPacket(new PacketPlayerGetTokenScRsp(
-                    (uint)account.Uid,
-                    Retcode.RetNotInWhiteList,
-                    AccountBanHelper.ToBlackInfo(banStatus),
-                    msg: banStatus.FormatLoginMessage()));
-                return;
-            }
-
-            if (!account.CanLogin())
-            {
-                account.ClearLoginTokens();
-                await connection.SendPacket(new PacketPlayerGetTokenScRsp(
-                    (uint)account.Uid,
-                    Retcode.RetNotInWhiteList,
-                    msg: LegacyEmailBinding.DenialMessage(account)));
-                return;
-            }
-
-            uid = account.Uid;
-            account.AddKnownIdentityKeys(identityKeys);
-            account.SyncPermissionsWithRole();
-            AccountRiskHelper.RecordLoginSuccess(account, isConsole: false, sourceOverride: "game_login",
-                identityKeys: identityKeys, clientPlatform: req.Platform > 0 ? $"Platform#{req.Platform}" : null);
-            if (AccountBanHelper.TryGetActiveBan(account, identityKeys, out var riskBan, "player_get_token_risk"))
-            {
-                account.ClearLoginTokens();
-                await connection.SendPacket(new PacketPlayerGetTokenScRsp(
-                    (uint)account.Uid,
-                    Retcode.RetNotInWhiteList,
-                    AccountBanHelper.ToBlackInfo(riskBan),
-                    msg: riskBan.FormatLoginMessage()));
-                return;
-            }
-            _logger.Debug(
-                $"PlayerGetToken accepted. remote={connection.RemoteEndPoint} uid={uid} token_type={(isDispatchToken ? "dispatch" : "combo")}");
+            var localAccount = AccountHelper.EnsureLocalhostAccount();
+            uid = localAccount.Uid;
+            _logger.Debug($"PlayerGetToken localhost auto-login accepted. remote={connection.RemoteEndPoint} uid={uid}");
         }
         else
         {
-            var dispatchUrl = ConfigManager.Config.ServerOption.ServerConfig.FromDispatchBaseUrl;
-            var targetUrl = $"{dispatchUrl}/validate_account_token";
-            var headers = new Dictionary<string, string>();
-            var exchangeSecret = ConfigManager.Config.ServerOption.ServerConfig.ServerExchangeSecret;
-            if (!string.IsNullOrWhiteSpace(exchangeSecret))
-                headers["X-March7thHoney-Server-Secret"] = exchangeSecret;
-
-            var form = new Dictionary<string, string>
-            {
-                ["accountUid"] = req.AccountUid,
-                ["token"] = req.Token,
-                ["clientIp"] = connection.RemoteEndPoint.Address.ToString()
-            };
-
-            var res = await HttpNetwork.SendPostFormRequest(targetUrl, form, headers);
-            if (res.Item1 != 200 || res.Item2 == null)
+            if (!int.TryParse(req.AccountUid, out var requestedUid) || string.IsNullOrWhiteSpace(req.Token))
             {
                 _logger.Debug(
-                    $"PlayerGetToken dispatch exchange rejected. remote={connection.RemoteEndPoint} status={res.Item1} body_len={res.Item2?.Length ?? 0}");
-                await connection.SendPacket(new PacketPlayerGetTokenScRsp(0, Retcode.RetNotInWhiteList,
-                    msg: res.Item1 == 403 ? res.Item2 ?? string.Empty : string.Empty));
+                    $"PlayerGetToken rejected invalid request. remote={connection.RemoteEndPoint} account_uid={req.AccountUid} token_len={req.Token?.Length ?? 0}");
+                await connection.SendPacket(new PacketPlayerGetTokenScRsp(0, Retcode.RetNotInWhiteList));
                 return;
             }
 
-            if (!int.TryParse(res.Item2, out uid))
+            // Validate the game login token before creating a player session.
+            var connectionIdentity = AccountBanHelper.BuildIdentityKeys([], connection.RemoteEndPoint.Address.ToString());
+            if (IdentityBlockHelper.TryGetActiveBan(connectionIdentity, out var networkBan))
             {
-                _logger.Debug(
-                    $"PlayerGetToken dispatch exchange returned invalid uid. remote={connection.RemoteEndPoint} body={res.Item2}");
-                await connection.SendPacket(new PacketPlayerGetTokenScRsp(0, Retcode.RetNotInWhiteList));
+                AccountBanHelper.LogRejection("player_get_token", requestedUid, networkBan, connectionIdentity);
+                await connection.SendPacket(new PacketPlayerGetTokenScRsp(0, Retcode.RetNotInWhiteList,
+                    AccountBanHelper.ToBlackInfo(networkBan), networkBan.FormatLoginMessage()));
                 return;
+            }
+
+            if (ConfigManager.Config.ServerOption.ServerConfig.RunDispatch ||
+                string.IsNullOrEmpty(ConfigManager.Config.ServerOption.ServerConfig.FromDispatchBaseUrl))
+            {
+                var account = DatabaseHelper.Instance?.GetInstance<AccountData>(requestedUid);
+                if (account == null)
+                {
+                    _logger.Debug($"PlayerGetToken rejected missing account. remote={connection.RemoteEndPoint} uid={requestedUid}");
+                    await connection.SendPacket(new PacketPlayerGetTokenScRsp(0, Retcode.RetNotInWhiteList));
+                    return;
+                }
+
+                var isDispatchToken = account.ValidateDispatchToken(req.Token);
+                var isComboToken = account.ValidateComboToken(req.Token);
+                if (!isDispatchToken && !isComboToken)
+                {
+                    _logger.Debug(
+                        $"PlayerGetToken rejected invalid token. remote={connection.RemoteEndPoint} uid={requestedUid} token_len={req.Token?.Length ?? 0}");
+                    await connection.SendPacket(new PacketPlayerGetTokenScRsp(0, Retcode.RetNotInWhiteList));
+                    return;
+                }
+
+                var identityKeys = AccountBanHelper.BuildIdentityKeys([],
+                    connection.RemoteEndPoint.Address.ToString());
+                if (AccountBanHelper.TryGetActiveBan(account, identityKeys, out var banStatus, "player_get_token"))
+                {
+                    account.ClearLoginTokens();
+                    await connection.SendPacket(new PacketPlayerGetTokenScRsp(
+                        (uint)account.Uid,
+                        Retcode.RetNotInWhiteList,
+                        AccountBanHelper.ToBlackInfo(banStatus),
+                        msg: banStatus.FormatLoginMessage()));
+                    return;
+                }
+
+                if (!account.CanLogin())
+                {
+                    account.ClearLoginTokens();
+                    await connection.SendPacket(new PacketPlayerGetTokenScRsp(
+                        (uint)account.Uid,
+                        Retcode.RetNotInWhiteList,
+                        msg: LegacyEmailBinding.DenialMessage(account)));
+                    return;
+                }
+
+                uid = account.Uid;
+                account.AddKnownIdentityKeys(identityKeys);
+                account.SyncPermissionsWithRole();
+                AccountRiskHelper.RecordLoginSuccess(account, isConsole: false, sourceOverride: "game_login",
+                    identityKeys: identityKeys, clientPlatform: req.Platform > 0 ? $"Platform#{req.Platform}" : null);
+                if (AccountBanHelper.TryGetActiveBan(account, identityKeys, out var riskBan, "player_get_token_risk"))
+                {
+                    account.ClearLoginTokens();
+                    await connection.SendPacket(new PacketPlayerGetTokenScRsp(
+                        (uint)account.Uid,
+                        Retcode.RetNotInWhiteList,
+                        AccountBanHelper.ToBlackInfo(riskBan),
+                        msg: riskBan.FormatLoginMessage()));
+                    return;
+                }
+                _logger.Debug(
+                    $"PlayerGetToken accepted. remote={connection.RemoteEndPoint} uid={uid} token_type={(isDispatchToken ? "dispatch" : "combo")}");
+            }
+            else
+            {
+                var dispatchUrl = ConfigManager.Config.ServerOption.ServerConfig.FromDispatchBaseUrl;
+                var targetUrl = $"{dispatchUrl}/validate_account_token";
+                var headers = new Dictionary<string, string>();
+                var exchangeSecret = ConfigManager.Config.ServerOption.ServerConfig.ServerExchangeSecret;
+                if (!string.IsNullOrWhiteSpace(exchangeSecret))
+                    headers["X-March7thHoney-Server-Secret"] = exchangeSecret;
+
+                var form = new Dictionary<string, string>
+                {
+                    ["accountUid"] = req.AccountUid,
+                    ["token"] = req.Token,
+                    ["clientIp"] = connection.RemoteEndPoint.Address.ToString()
+                };
+
+                var res = await HttpNetwork.SendPostFormRequest(targetUrl, form, headers);
+                if (res.Item1 != 200 || res.Item2 == null)
+                {
+                    _logger.Debug(
+                        $"PlayerGetToken dispatch exchange rejected. remote={connection.RemoteEndPoint} status={res.Item1} body_len={res.Item2?.Length ?? 0}");
+                    await connection.SendPacket(new PacketPlayerGetTokenScRsp(0, Retcode.RetNotInWhiteList,
+                        msg: res.Item1 == 403 ? res.Item2 ?? string.Empty : string.Empty));
+                    return;
+                }
+
+                if (!int.TryParse(res.Item2, out uid))
+                {
+                    _logger.Debug(
+                        $"PlayerGetToken dispatch exchange returned invalid uid. remote={connection.RemoteEndPoint} body={res.Item2}");
+                    await connection.SendPacket(new PacketPlayerGetTokenScRsp(0, Retcode.RetNotInWhiteList));
+                    return;
+                }
             }
         }
 

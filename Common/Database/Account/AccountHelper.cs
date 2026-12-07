@@ -11,6 +11,39 @@ public static class AccountHelper
     private static readonly object CreationLock = new();
     private static int _nextUid = 10001;
 
+    /// <summary>
+    ///     Ensures the single default localhost GM account exists and is ready for immediate auto-login.
+    /// </summary>
+    public static AccountData EnsureLocalhostAccount()
+    {
+        lock (CreationLock)
+        {
+            var uid = ConfigManager.Config.ServerOption.LocalhostDefaultUid;
+            if (uid <= 0) uid = 10001;
+
+            var existing = AccountData.GetAccountByUid(uid);
+            if (existing != null)
+            {
+                if (existing.IsBanned)
+                    existing.ClearBan(false);
+                if (!existing.IsEmailVerified)
+                    existing.IsEmailVerified = true;
+                if (!string.Equals(existing.Role, CommandRoles.Developer, StringComparison.OrdinalIgnoreCase))
+                    existing.Role = CommandRoles.Developer;
+                if (!existing.HasPermission(CommandPermissions.All))
+                    existing.SetPermissionOverrides(CommandPermissions.All, false);
+                existing.SyncPermissionsWithRole(true);
+                return existing;
+            }
+
+            var account = CreateAccountCore("local", "local@localhost", "localhost", uid,
+                CommandRoles.Developer, emailVerified: true, identityKeys: null);
+            if (!account.HasPermission(CommandPermissions.All))
+                account.SetPermissionOverrides(CommandPermissions.All, true);
+            return account;
+        }
+    }
+
     public static AccountData CreatePublicAccount(string username, string email, string password,
         IReadOnlyCollection<string> identityKeys) => CreatePublicAccount(username, email, password, identityKeys, false);
 

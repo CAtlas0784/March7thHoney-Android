@@ -1,11 +1,24 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net10.0;net10.0-android</TargetFrameworks>
     <RootNamespace>March7thHoney.WebServer</RootNamespace>
     <OutputType>Library</OutputType>
     <AssemblyName>WebServer</AssemblyName>
-    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+    <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net10.0-android'">26.0</SupportedOSPlatformVersion>
+    <EnableRequestDelegateGenerator Condition="'$(TargetFramework)' == 'net10.0'">true</EnableRequestDelegateGenerator>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
+    <Using Include="March7thHoney.Util.Extensions" Alias="Extensions" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="System.Diagnostics.PerformanceCounter" />
+    <PackageReference Include="System.Management" />
+  </ItemGroup>
+
+  <Import Project="..\AspNetCore.Android.props" />
 
   <ItemGroup>
     <PackageReference Include="Google.Protobuf" />
@@ -14,8 +27,6 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="BouncyCastle.Cryptography" />
     <PackageReference Include="Spectre.Console" />
-    <PackageReference Include="System.Diagnostics.PerformanceCounter" />
-    <PackageReference Include="System.Management" />
   </ItemGroup>
 
   <ItemGroup>

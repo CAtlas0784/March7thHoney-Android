@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <TargetPlatformVersion>36</TargetPlatformVersion>
+    <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>March7thHoney.AndroidApp</RootNamespace>
+    <AssemblyName>March7thHoney.Android</AssemblyName>
+    <ApplicationId>dev.march7th.honey.android</ApplicationId>
+    <ApplicationTitle>March7thHoney 4.7</ApplicationTitle>
+    <ApplicationDisplayVersion>4.7.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidLinkMode>None</AndroidLinkMode>
+    <AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
+    <PublishTrimmed>false</PublishTrimmed>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">android-arm64</RuntimeIdentifier>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+  </PropertyGroup>
+
+  <Import Project="..\AspNetCore.Android.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\ServerHost\ServerHost.csproj" />
+    <ProjectReference Include="..\Common\Common.csproj" />
+    <ProjectReference Include="..\WebServer\WebServer.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AndroidAsset Include="..\Config\ClientSecretKey.ec2b" Link="Config/ClientSecretKey.ec2b" />
+    <AndroidAsset Include="..\Config\RogueMagicRoomGen.json" Link="Config/RogueMagicRoomGen.json" />
+    <AndroidAsset Include="..\Config\Custom\**\*" Link="Config/Custom/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AndroidAsset Include="..\Config\Json\**\*" Link="Config/Json/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AndroidAsset Include="..\Config\Languages\**\*" Link="Config/Languages/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AndroidAsset Include="..\Config\Security\**\*" Link="Config/Security/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

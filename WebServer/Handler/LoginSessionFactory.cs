@@ -22,6 +22,19 @@ internal static class LoginSessionFactory
     {
         session = default;
         failure = LoginFailure.InvalidCredentials();
+        if (ConfigManager.Config.ServerOption.LocalhostMode)
+        {
+            var localAccount = AccountHelper.EnsureLocalhostAccount();
+            var localToken = localAccount.GenerateDispatchToken();
+            session = new LoginSession(
+                localAccount.Uid.ToString(),
+                localAccount.Username ?? "local",
+                localAccount.Email ?? string.Empty,
+                true,
+                localToken);
+            return true;
+        }
+
         var autoCreateUser = ConfigManager.Config.ServerOption.AutoCreateUser;
 
         var normalizedAccount = (account ?? string.Empty).Trim();
@@ -91,6 +104,10 @@ internal static class LoginSessionFactory
         out LoginFailure failure, string stage = "authentication")
     {
         failure = LoginFailure.InvalidCredentials();
+        if (ConfigManager.Config.ServerOption.LocalhostMode)
+        {
+            return !account.IsDeleting && !Database.DatabaseHelper.IsUidDeleted(account.Uid);
+        }
 
         if (AccountBanHelper.TryGetActiveBan(account, identityKeys, out var banStatus, stage))
         {

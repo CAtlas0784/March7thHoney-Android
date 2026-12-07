@@ -13,14 +13,46 @@ namespace March7thHoney.WebServer;
 
 public class WebProgram
 {
+    public static WebApplication? CurrentApp { get; private set; }
+
     public static void Main(string[] args, int port, string address)
     {
-        BuildWebApp(args, port, address).Start();
+        var app = BuildWebApp(args, port, address);
+        CurrentApp = app;
+        app.Start();
+    }
+
+    public static async Task StartAsync(string[] args, int port, string address,
+        CancellationToken cancellationToken = default)
+    {
+        var app = BuildWebApp(args, port, address);
+        CurrentApp = app;
+        await app.StartAsync(cancellationToken);
+    }
+
+    public static async Task StopAsync()
+    {
+        var app = CurrentApp;
+        CurrentApp = null;
+        if (app == null) return;
+        try { await app.StopAsync(); }
+        catch { /* best effort shutdown */ }
+        await app.DisposeAsync();
     }
 
     public static WebApplication BuildWebApp(string[] args, int port, string address)
     {
-        var builder = WebApplication.CreateBuilder(args);
+        if (OperatingSystem.IsAndroid())
+        {
+            // Avoid FileSystemWatcher/inotify watchers inside Android's sandboxed filesystem.
+            Environment.SetEnvironmentVariable("DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE", "false");
+        }
+
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            Args = args,
+            ContentRootPath = Directory.GetCurrentDirectory()
+        });
 
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls(address);
@@ -98,7 +130,8 @@ public class WebProgram
             }
         });
 
-        app.UseHttpsRedirection();
+        if (ConfigManager.Config.HttpServer.UseSSL)
+            app.UseHttpsRedirection();
 
         app.UseCors("AllowAll");
 

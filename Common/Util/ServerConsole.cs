@@ -33,6 +33,7 @@ namespace March7thHoney.Util
 
         public static void InitConsole()
         {
+            if (OperatingSystem.IsAndroid()) return;
             Console.Title = "March7thHoney";
             Console.OutputEncoding = System.Text.Encoding.UTF8;
             PrintBanner();
@@ -107,6 +108,7 @@ namespace March7thHoney.Util
 
         private static bool CanDrawInputLine()
         {
+            if (OperatingSystem.IsAndroid()) return false;
             if (Console.IsInputRedirected || Console.IsOutputRedirected) return false;
             if (!TryGetBufferWidth(out _)) return false;
 
