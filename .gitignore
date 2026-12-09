@@ -399,7 +399,7 @@ Proto/**/dump.cs
 
 # Scratch directories
 tmp/
-dev/
+/dev/
 
 # Local editor and assistant settings
 .vscode/
