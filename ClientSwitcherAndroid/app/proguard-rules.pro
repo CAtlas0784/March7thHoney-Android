@@ -1,3 +1,0 @@
--keep class dev.march7th.honey.switcher.xposed.** { *; }
--keep class dev.march7th.honey.switcher.provider.** { *; }
--dontwarn de.robv.android.xposed.**
