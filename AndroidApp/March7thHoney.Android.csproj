@@ -9,8 +9,8 @@
     <AssemblyName>March7thHoney.Android</AssemblyName>
     <ApplicationId>dev.march7th.honey.android</ApplicationId>
     <ApplicationTitle>March7thHoney 4.7</ApplicationTitle>
-    <ApplicationDisplayVersion>4.7.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0.1</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <AndroidLinkMode>None</AndroidLinkMode>
     <AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
@@ -31,6 +31,7 @@
   <ItemGroup>
     <AndroidAsset Include="..\Config\ClientSecretKey.ec2b" Link="Config/ClientSecretKey.ec2b" />
     <AndroidAsset Include="..\Config\RogueMagicRoomGen.json" Link="Config/RogueMagicRoomGen.json" />
+    <AndroidAsset Include="..\Config\Resource.bin" Condition="Exists('..\Config\Resource.bin')" Link="Config/Resource.bin" />
     <AndroidAsset Include="..\Config\Custom\**\*" Link="Config/Custom/%(RecursiveDir)%(Filename)%(Extension)" />
     <AndroidAsset Include="..\Config\Json\**\*" Link="Config/Json/%(RecursiveDir)%(Filename)%(Extension)" />
     <AndroidAsset Include="..\Config\Languages\**\*" Link="Config/Languages/%(RecursiveDir)%(Filename)%(Extension)" />

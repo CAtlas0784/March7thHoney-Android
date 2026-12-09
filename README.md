@@ -12,14 +12,17 @@ Standalone Android (`.apk`) port of [Mar7thDev/March7thHoney](https://github.com
   - On startup, a single Developer/GM account (`UID 10001`, username `local`, full `*` permissions) is automatically provisioned.
   - Entering **any** username/password in the game client (or opening `/player`) automatically logs into `UID 10001`.
 - **Built-in Management UI**:
-  - **Server Tab**: Start/Stop Foreground Service, copy `AdminKey`, toggle Localhost (`127.0.0.1`) vs LAN (`0.0.0.0`) binding, and import `Config/Resource.bin` from storage.
+  - **Server Tab**: Start/Stop Foreground Service, copy `AdminKey`, toggle Localhost (`127.0.0.1`) vs LAN (`0.0.0.0`) binding, auto-download `Resource.bin` from a configured URL, auto-import from storage/Downloads, or pick a file manually.
   - **Console Tab**: Live server log viewer + GM command input (`help`, `scene reload`, `giveall`, etc.).
   - **Web Panel Tab**: Embedded WebView for Player Console (`/player/index.html`) and Admin Panel (`/admin/index.html`).
 
 ## Using the Android APK
 
-1. Download `March7thHoney-4.7.0-android-arm64.apk` from [Releases](../../releases) and install it on an Android 8.0+ (`arm64-v8a`) device.
-2. Open the app and tap **Import Resource.bin** to select your `4.7.0` `Resource.bin` file (the repository does not bundle copyrighted game resources).
+1. Download `March7thHoney-<version>-android-arm64.apk` from [Releases](../../releases) and install it on an Android 8.0+ (`arm64-v8a`) device.
+2. Provide `4.7.0` `Resource.bin` (if not already bundled into the release via `RESOURCE_BIN_URL`):
+   - Paste an HTTP/HTTPS `Resource.bin` URL in the app (`Config.json` -> `Path.ResourceDownloadUrl`) and tap **Auto-Download** or **Start Server**; or
+   - Place `Resource.bin` into your device's `Downloads` / app external files folder for automatic detection; or
+   - Tap **Import File** to select `Resource.bin` manually.
 3. Tap **Start Server**.
 4. Configure your HSR `4.7.0` Android client/proxy to connect to `http://127.0.0.1:21000`.
 5. Log in with any username and password — you will enter directly as `UID 10001` (`Developer` / GM).
@@ -27,14 +30,15 @@ Standalone Android (`.apk`) port of [Mar7thDev/March7thHoney](https://github.com
 ## Automated APK Releases (GitHub Actions)
 
 The workflow [`.github/workflows/android-release.yml`](.github/workflows/android-release.yml) automatically:
-- Verifies the solution build (`March7thHoney.sln`) and builds `March7thHoney-4.7.0-android-arm64.apk` on every push to `4.7`.
-- Publishes a signed GitHub Release with `March7thHoney-4.7.0-android-arm64.apk` attached whenever you push a `v*` tag (e.g., `v4.7.0-android.1`) or run **Actions → Android APK Release → Run workflow**.
+- Verifies the solution build (`March7thHoney.sln`) and builds `March7thHoney-<version>-android-arm64.apk` on every push to `4.7`.
+- Publishes a signed GitHub Release with `March7thHoney-<version>-android-arm64.apk` attached whenever you push a `v*` tag (e.g., `v1.0.1`) or run **Actions → Android APK Release → Run workflow**, preserving annotated tag notes in the release description.
 
-Optional repository secrets for persistent custom APK signing:
+Optional repository secrets for persistent custom APK signing and automated `Resource.bin` bundling:
 - `ANDROID_KEYSTORE_BASE64`
 - `ANDROID_KEYSTORE_PASSWORD`
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
+- `RESOURCE_BIN_URL` (optional HTTPS URL to download `Config/Resource.bin` into the release APK at build time)
 
 If not set, the workflow generates a valid release signing keystore automatically so every release APK is directly installable.
 

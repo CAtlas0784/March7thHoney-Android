@@ -34,6 +34,7 @@ public sealed class ServerForegroundService : Service
 
     public static event Action<ServerRuntimeState>? OnStateChanged;
     public static event Action<string>? OnLogAdded;
+    public static event Action<string>? OnResourceStatusChanged;
 
     static ServerForegroundService()
     {
@@ -139,6 +140,18 @@ public sealed class ServerForegroundService : Service
         {
             var workDir = await AssetBootstrapper.EnsureConfigExtractedAsync(this);
             AppendSystemLog($"Working directory: {workDir}");
+            var (ready, resourceErr) = await AssetBootstrapper.TryAutoAcquireResourceBinAsync(
+                this,
+                workDir,
+                status =>
+                {
+                    AppendSystemLog(status);
+                    UpdateNotification(status);
+                    OnResourceStatusChanged?.Invoke(status);
+                });
+            if (!ready && !string.IsNullOrWhiteSpace(resourceErr))
+                AppendSystemLog($"Resource.bin auto-download failed: {resourceErr}");
+
             var ok = await Runtime.StartAsync(workDir, allowMissingResources: true);
             if (!ok)
             {
@@ -225,7 +238,7 @@ public sealed class ServerForegroundService : Service
         var builder = new Notification.Builder(this, ChannelId)
             .SetContentTitle("March7thHoney 4.7 Localhost")
             .SetContentText(contentText)
-            .SetSmallIcon(Android.Resource.Drawable.StatSysDownloadDone)
+            .SetSmallIcon(Resource.Drawable.ic_stat_server)
             .SetOngoing(true)
             .SetOnlyAlertOnce(true)
             .SetContentIntent(openPending)

@@ -60,6 +60,8 @@ public sealed class MainActivity : Activity
     private TextView _errorBannerText = null!;
     private Button _startStopButton = null!;
     private Button _importResourceButton = null!;
+    private Button _downloadResourceButton = null!;
+    private EditText _resourceUrlInput = null!;
     private Switch _lanSwitch = null!;
 
     // Console tab controls
@@ -95,6 +97,7 @@ public sealed class MainActivity : Activity
         base.OnStart();
         ServerForegroundService.OnStateChanged += HandleStateChanged;
         ServerForegroundService.OnLogAdded += HandleLogAdded;
+        ServerForegroundService.OnResourceStatusChanged += HandleResourceStatusChanged;
         RefreshLogView();
         UpdateUiForState(ServerForegroundService.CurrentState);
     }
@@ -103,6 +106,7 @@ public sealed class MainActivity : Activity
     {
         ServerForegroundService.OnStateChanged -= HandleStateChanged;
         ServerForegroundService.OnLogAdded -= HandleLogAdded;
+        ServerForegroundService.OnResourceStatusChanged -= HandleResourceStatusChanged;
         base.OnStop();
     }
 
@@ -111,6 +115,14 @@ public sealed class MainActivity : Activity
         try
         {
             _workDir = await AssetBootstrapper.EnsureConfigExtractedAsync(this);
+            try
+            {
+                await AssetBootstrapper.TryAutoDetectLocalResourceBinAsync(this, _workDir);
+            }
+            catch
+            {
+                // Non-fatal; user can still supply URL or pick Resource.bin manually.
+            }
             RunOnUiThread(() =>
             {
                 RefreshServerMeta();
@@ -330,17 +342,44 @@ public sealed class MainActivity : Activity
         resTextLp.BottomMargin = Dp(10);
         resCard.AddView(_resourceStatusText, resTextLp);
 
-        _importResourceButton = MakeActionButton("Import Resource.bin", SurfaceAltColor, TextPrimary, BorderColor);
+        _resourceUrlInput = new EditText(this)
+        {
+            Hint = "Auto-download URL (optional, saves to Config.json)",
+            TextSize = 12.5f
+        };
+        _resourceUrlInput.SetSingleLine(true);
+        _resourceUrlInput.SetTextColor(TextPrimary);
+        _resourceUrlInput.SetHintTextColor(TextSecondary);
+        _resourceUrlInput.SetPadding(Dp(12), Dp(10), Dp(12), Dp(10));
+        _resourceUrlInput.Background = MakeRoundedDrawable(BgColor, BorderColor, 10);
+        var urlLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent);
+        urlLp.BottomMargin = Dp(10);
+        resCard.AddView(_resourceUrlInput, urlLp);
+
+        var resBtnRow = new LinearLayout(this)
+        {
+            Orientation = Orientation.Horizontal,
+            LayoutParameters = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
+        };
+
+        _downloadResourceButton = MakeActionButton("Auto-Download", AccentCyan, Color.ParseColor("#081018"));
+        _downloadResourceButton.Click += (_, _) => _ = DownloadResourceFromUrlAsync();
+        var dlLp = new LinearLayout.LayoutParams(0, Dp(44), 1f);
+        dlLp.RightMargin = Dp(8);
+        resBtnRow.AddView(_downloadResourceButton, dlLp);
+
+        _importResourceButton = MakeActionButton("Import File", SurfaceAltColor, TextPrimary, BorderColor);
         _importResourceButton.Click += (_, _) => LaunchResourcePicker();
-        resCard.AddView(_importResourceButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(44)));
+        resBtnRow.AddView(_importResourceButton, new LinearLayout.LayoutParams(0, Dp(44), 1f));
+        resCard.AddView(resBtnRow);
         body.AddView(resCard);
 
         // Client guide card
         var guideCard = CreateCard("How to Connect");
         var guideText = new TextView(this)
         {
-            Text = "1. Import Resource.bin (4.7.0) above.\n" +
-                   "2. Tap Start Server.\n" +
+            Text = "1. Set Resource.bin URL, place Resource.bin in Downloads, or tap Import File.\n" +
+                   "2. Tap Start Server (auto-fetches Resource.bin if missing).\n" +
                    "3. Point your HSR 4.7.0 Android client proxy/patch to 127.0.0.1:21000.\n" +
                    "4. Type any username & password in-game — auto-logs into UID 10001 (GM).",
             TextSize = 12.5f
@@ -532,6 +571,12 @@ public sealed class MainActivity : Activity
         var state = ServerForegroundService.CurrentState;
         if (state is ServerRuntimeState.Starting or ServerRuntimeState.Stopping) return;
 
+        if (state != ServerRuntimeState.Running && !string.IsNullOrEmpty(_workDir))
+        {
+            try { AssetBootstrapper.SetResourceDownloadUrl(_workDir, _resourceUrlInput.Text ?? string.Empty); }
+            catch { /* non-fatal */ }
+        }
+
         var intent = new Intent(this, typeof(ServerForegroundService));
         if (state == ServerRuntimeState.Running)
         {
@@ -584,14 +629,7 @@ public sealed class MainActivity : Activity
         if (string.IsNullOrEmpty(_workDir))
             _workDir = await AssetBootstrapper.EnsureConfigExtractedAsync(this);
 
-        _importingResource = true;
-        RunOnUiThread(() =>
-        {
-            _importResourceButton.Enabled = false;
-            _importResourceButton.Text = "Importing Resource.bin...";
-            _resourceStatusText.Text = "Copying Resource.bin (0 MB)...";
-        });
-
+        SetResourceTransferBusy(true, "Copying Resource.bin (0 MB)...");
         try
         {
             long lastReportedMb = -1;
@@ -621,14 +659,105 @@ public sealed class MainActivity : Activity
         }
         finally
         {
-            _importingResource = false;
-            RunOnUiThread(() =>
-            {
-                _importResourceButton.Enabled = true;
-                _importResourceButton.Text = "Import Resource.bin";
-            });
+            SetResourceTransferBusy(false);
         }
     }
+
+    private async Task DownloadResourceFromUrlAsync()
+    {
+        if (_importingResource) return;
+        if (string.IsNullOrEmpty(_workDir))
+            _workDir = await AssetBootstrapper.EnsureConfigExtractedAsync(this);
+
+        var url = (_resourceUrlInput.Text ?? string.Empty).Trim();
+        AssetBootstrapper.SetResourceDownloadUrl(_workDir, url);
+
+        SetResourceTransferBusy(true, string.IsNullOrEmpty(url)
+            ? "Checking local Downloads for Resource.bin..."
+            : "Downloading Resource.bin (0 MB)...");
+
+        try
+        {
+            var foundLocal = await AssetBootstrapper.TryAutoDetectLocalResourceBinAsync(this, _workDir);
+            if (!string.IsNullOrEmpty(foundLocal))
+            {
+                RunOnUiThread(() =>
+                {
+                    RefreshServerMeta();
+                    Toast.MakeText(this, "Imported Resource.bin from local storage.", ToastLength.Short)?.Show();
+                });
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                RunOnUiThread(() =>
+                {
+                    RefreshServerMeta();
+                    Toast.MakeText(this, "Enter a Resource.bin URL or tap Import File.", ToastLength.Short)?.Show();
+                });
+                return;
+            }
+
+            long lastReportedMb = -1;
+            var totalBytes = await AssetBootstrapper.DownloadResourceBinAsync(
+                url,
+                _workDir,
+                (copied, total) =>
+                {
+                    var mb = copied / (1024 * 1024);
+                    if (mb != lastReportedMb)
+                    {
+                        lastReportedMb = mb;
+                        var text = total is > 0
+                            ? $"Downloading Resource.bin ({mb} / {total.Value / (1024 * 1024)} MB)..."
+                            : $"Downloading Resource.bin ({mb} MB)...";
+                        RunOnUiThread(() => _resourceStatusText.Text = text);
+                    }
+                });
+
+            RunOnUiThread(() =>
+            {
+                RefreshServerMeta();
+                Toast.MakeText(this, $"Downloaded Resource.bin ({totalBytes / (1024.0 * 1024.0):F1} MB).", ToastLength.Long)?.Show();
+            });
+        }
+        catch (Exception ex)
+        {
+            RunOnUiThread(() =>
+            {
+                RefreshServerMeta();
+                Toast.MakeText(this, $"Auto-download failed: {ex.Message}", ToastLength.Long)?.Show();
+            });
+        }
+        finally
+        {
+            SetResourceTransferBusy(false);
+        }
+    }
+
+    private void SetResourceTransferBusy(bool busy, string? statusText = null)
+    {
+        _importingResource = busy;
+        RunOnUiThread(() =>
+        {
+            _importResourceButton.Enabled = !busy;
+            _downloadResourceButton.Enabled = !busy;
+            _importResourceButton.Text = busy ? "Working..." : "Import File";
+            if (!string.IsNullOrEmpty(statusText))
+            {
+                _resourceStatusText.Text = statusText;
+                _resourceStatusText.SetTextColor(AmberColor);
+            }
+        });
+    }
+
+    private void HandleResourceStatusChanged(string status) =>
+        RunOnUiThread(() =>
+        {
+            _resourceStatusText.Text = status;
+            _resourceStatusText.SetTextColor(AmberColor);
+        });
 
     private void SendConsoleCommand()
     {
@@ -748,6 +877,12 @@ public sealed class MainActivity : Activity
         if (_lanSwitch.Checked != lan)
             _lanSwitch.Checked = lan;
 
+        if (!_resourceUrlInput.HasFocus &&
+            !string.Equals(_resourceUrlInput.Text ?? string.Empty, cfg.Path.ResourceDownloadUrl ?? string.Empty, StringComparison.Ordinal))
+        {
+            _resourceUrlInput.Text = cfg.Path.ResourceDownloadUrl ?? string.Empty;
+        }
+
         var (exists, sizeBytes) = AssetBootstrapper.GetResourceBinInfo(_workDir);
         if (exists)
         {
@@ -757,7 +892,7 @@ public sealed class MainActivity : Activity
         }
         else
         {
-            _resourceStatusText.Text = "Missing · Dispatch & Web Console work, import Resource.bin for gameplay.";
+            _resourceStatusText.Text = "Missing · Add URL, put in Downloads, or tap Import File.";
             _resourceStatusText.SetTextColor(AmberColor);
         }
     }

@@ -379,7 +379,7 @@ GM Handbook/
 *.db
 
 # Game resources and the cache generated from them
-Resources/
+/Resources/
 TurnBasedGameData/
 CyreneRes/
 Config/Resource.cache
