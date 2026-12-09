@@ -412,3 +412,10 @@ CLAUDE.md
 # macOS metadata
 ._*
 .DS_Store
+
+# Android Gradle subproject generated outputs
+ClientSwitcherAndroid/local.properties
+ClientSwitcherAndroid/.gradle/
+ClientSwitcherAndroid/build/
+ClientSwitcherAndroid/app/build/
+ClientSwitcherAndroid/app/.cxx/

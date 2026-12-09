@@ -121,6 +121,17 @@ jobs:
             echo "RESOURCE_BIN_URL secret not set; building APK without bundled Resource.bin."
           fi
 
+      - name: Build Client Switcher APK (Gradle + NDK)
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_DIR }}
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_DIR }}
+        run: |
+          SDK_LICENSES_DIR="${ANDROID_SDK_DIR}/licenses"
+          mkdir -p "$SDK_LICENSES_DIR"
+          cd ClientSwitcherAndroid
+          chmod +x gradlew
+          ./gradlew testReleaseUnitTest assembleRelease --no-daemon
+
       - name: Publish signed ARM64 Release APK
         run: |
           dotnet publish AndroidApp/March7thHoney.Android.csproj \
@@ -146,9 +157,12 @@ jobs:
             APP_VER="${GITHUB_REF_NAME#v}"
           fi
           APK_NAME="March7thHoney-${APP_VER}-android-arm64.apk"
+          SWITCHER_APK_NAME="March7thHoney-Switcher-${APP_VER}.apk"
           cp "$APK_SRC" "release/${APK_NAME}"
+          cp "ClientSwitcherAndroid/app/build/outputs/apk/release/app-release.apk" "release/${SWITCHER_APK_NAME}"
           echo "APK_PATH=release/${APK_NAME}" >> "$GITHUB_ENV"
-          ls -lh "release/${APK_NAME}"
+          echo "SWITCHER_APK_PATH=release/${SWITCHER_APK_NAME}" >> "$GITHUB_ENV"
+          ls -lh release/
 
           # Extract annotated tag description if available
           if [[ "${GITHUB_REF:-}" == refs/tags/* ]]; then
@@ -161,8 +175,8 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: March7thHoney-android-arm64
-          path: ${{ env.APK_PATH }}
+          name: March7thHoney-android-apks
+          path: release/*.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -172,5 +186,7 @@ jobs:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
           name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
           body_path: ${{ env.RELEASE_BODY_PATH }}
-          files: ${{ env.APK_PATH }}
+          files: |
+            ${{ env.APK_PATH }}
+            ${{ env.SWITCHER_APK_PATH }}
           generate_release_notes: true

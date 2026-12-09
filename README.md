@@ -11,6 +11,9 @@ Standalone Android (`.apk`) port of [Mar7thDev/March7thHoney](https://github.com
   - Public registration, email verification codes, password recovery, rate limiting, and risk/ban blocks are disabled.
   - On startup, a single Developer/GM account (`UID 10001`, username `local`, full `*` permissions) is automatically provisioned.
   - Entering **any** username/password in the game client (or opening `/player`) automatically logs into `UID 10001`.
+- **Client Switcher Companion (`ClientSwitcherAndroid/`)**:
+  - Kotlin + Native C++ (`libm7switcher.so`) Xposed/LSPatch module APK (`dev.march7th.honey.switcher`) for toggling between **Official Servers** and **Local (`http://127.0.0.1:21000`)**.
+  - Uses an exported `ContentProvider` config bridge for non-root Android 11+ LSPatch compatibility, Java HTTP/OkHttp/WebView redirection, Java SSL unpinning (active only in Local mode), an editable JSON native RVA hex-patch profile, and a built-in no-PC setup guide (AntiSplit M + Shizuku + LSPatch).
 - **Built-in Management UI**:
   - **Server Tab**: Start/Stop Foreground Service, copy `AdminKey`, toggle Localhost (`127.0.0.1`) vs LAN (`0.0.0.0`) binding, auto-download `Resource.bin` from a configured URL, auto-import from storage/Downloads, or pick a file manually.
   - **Console Tab**: Live server log viewer + GM command input (`help`, `scene reload`, `giveall`, etc.).
@@ -50,8 +53,11 @@ Requirements: `.NET 10 SDK` with the `android` workload (`dotnet workload instal
 # Build desktop & shared libraries
 dotnet build March7thHoney.sln -c Release
 
-# Publish signed arm64 Android APK
+# Publish signed arm64 Android APK (Server)
 dotnet publish AndroidApp/March7thHoney.Android.csproj -c Release -f net10.0-android -p:RuntimeIdentifier=android-arm64
+
+# Test & build Client Switcher APK (Kotlin + NDK)
+cd ClientSwitcherAndroid && ./gradlew testReleaseUnitTest assembleRelease
 ```
 
 ## License
