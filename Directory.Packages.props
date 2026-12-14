@@ -16,7 +16,7 @@
     <!-- The runtime and the protoc tools move together; the protocol build expects protoc 33.1. -->
     <PackageVersion Include="Google.Protobuf" Version="3.33.1" />
     <PackageVersion Include="Google.Protobuf.Tools" Version="3.33.1" />
-    <PackageVersion Include="MailKit" Version="5.0.0" />
+    <PackageVersion Include="MailKit" Version="5.1.0" />
     <PackageVersion Include="MemoryPack" Version="1.22.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
