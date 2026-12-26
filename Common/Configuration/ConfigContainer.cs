@@ -239,8 +239,8 @@ public class WatermarkConfig
     public string Line2Template { get; set; } = "{version}｜ {uid}";
     public double FontSize { get; set; } = 76.0;
     public bool UseGradient { get; set; } = true;
-    public string GradientStartColor { get; set; } = "#54C3F7";
-    public string GradientEndColor { get; set; } = "#C673AA";
+    public string GradientStartColor { get; set; } = "#FFE6EE";
+    public string GradientEndColor { get; set; } = "#E88BAA";
 }
 
 public class AuthOption

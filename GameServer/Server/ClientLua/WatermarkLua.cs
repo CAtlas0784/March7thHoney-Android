@@ -11,8 +11,8 @@ namespace March7thHoney.GameServer.Server.ClientLua;
 /// </summary>
 public static class WatermarkLua
 {
-    // Line 1 fades from pale blossom to rose pink without any blue, so that it stands apart
-    // from the configurable two-colour gradient of line 2.
+    // Line 1 fades from pale blossom to rose pink; the default two-colour gradient of line 2
+    // runs between the same ends, so that both lines match.
     private static readonly string[] Line1Colors = ["#FFE6EE", "#F9BDCF", "#E88BAA"];
 
     /// <summary>The script for <paramref name="player" />; null when the watermark is off or both lines are blank.</summary>
