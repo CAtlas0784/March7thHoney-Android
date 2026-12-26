@@ -16,7 +16,9 @@ public static class NetStatusLua
     {
         if (config?.Enabled != true || !config.TryGetColor(out var rgb)) return ResetScript;
         var color = $"#{rgb:X6}";
-        var latency = config.LatencyMs.ToString(CultureInfo.InvariantCulture);
+        var latency = config.LatencyMs == NetStatusConfig.RealLatency
+            ? "nil"
+            : config.LatencyMs.ToString(CultureInfo.InvariantCulture);
         var red = ((rgb >> 16) & 255).ToString(CultureInfo.InvariantCulture);
         var green = ((rgb >> 8) & 255).ToString(CultureInfo.InvariantCulture);
         var blue = (rgb & 255).ToString(CultureInfo.InvariantCulture);
@@ -25,6 +27,7 @@ public static class NetStatusLua
             do
                 local KEY = "__march7thhoney_netstatus"
                 local COLOR = "{{color}}"
+                -- nil keeps the real latency and signal bars; only the colour changes.
                 local FIXED_MS = {{latency}}
                 local UE = CS.UnityEngine
                 local TINT = UE.Color({{red}} / 255, {{green}} / 255, {{blue}} / 255, 1)
@@ -147,8 +150,10 @@ public static class NetStatusLua
 
                 local function paint(bar, text)
                     if alive(bar) then
-                        if state.bars[bar] == nil then state.bars[bar] = bar.CurRate end
-                        bar.CurRate = signal_rate()
+                        if FIXED_MS ~= nil then
+                            if state.bars[bar] == nil then state.bars[bar] = bar.CurRate end
+                            bar.CurRate = signal_rate()
+                        end
                         if bar.BarNodes ~= nil then
                             for i = 0, bar.BarNodes.Count - 1 do
                                 local node = bar.BarNodes[i]
@@ -163,13 +168,18 @@ public static class NetStatusLua
                         if state.texts[text] == nil then
                             state.texts[text] = { text = text.text, color = text.color }
                         end
-                        text:SafeSetTextID("UIText_Network_Signal_Suffix", FIXED_MS)
+                        if FIXED_MS ~= nil then
+                            text:SafeSetTextID("UIText_Network_Signal_Suffix", FIXED_MS)
+                        end
                         text:SafeSetTextColor(COLOR)
                     end
                 end
 
-                local function apply(self)
+                local function apply(self, ...)
                     state.panels[self] = true
+                    if FIXED_MS == nil and state.old_refresh ~= nil then
+                        attempt("stock refresh", state.old_refresh, self, ...)
+                    end
                     local binder = self._binder
                     if binder ~= nil then attempt("panel", paint, binder.bar_signal, binder.text_time) end
                 end
@@ -233,7 +243,7 @@ public static class NetStatusLua
                     for text, original in pairs(state.texts) do
                         pcall(function()
                             if alive(text) then
-                                text.text = original.text
+                                if FIXED_MS ~= nil then text.text = original.text end
                                 text.color = original.color
                             end
                         end)

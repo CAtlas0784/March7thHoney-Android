@@ -43,7 +43,7 @@ public static class ConfigManager
 
         if (Config.ServerOption.NetStatus is { Enabled: true } netStatus && !netStatus.TryGetColor(out _))
             Logger.Warn(TranslateOr("Server.Log.NetStatusInvalid",
-                "ServerOption.NetStatus requires a non-negative LatencyMs and a #RRGGBB Color; signal override is disabled."));
+                "ServerOption.NetStatus requires a LatencyMs of -1 (real latency) or more and a #RRGGBB Color; signal override is disabled."));
         WarnIfDefaultPermissionsTooBroad();
     }
 

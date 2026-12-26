@@ -568,7 +568,7 @@
   "Server.Log.MissionScheduleUnavailable": "無法載入 MainMissionSchedule.json，活動任務只按解鎖條件開放。",
   "Server.Log.MuipAdminKey": "Muipserver 管理金鑰：{0}",
   "Server.Log.MuipCommand": "MUIP 工作階段 {0} 對 UID {1} 執行了指令：{2}",
-  "Server.Log.NetStatusInvalid": "ServerOption.NetStatus 需要非負的 LatencyMs 和 #RRGGBB 格式的 Color，訊號覆寫已停用。",
+  "Server.Log.NetStatusInvalid": "ServerOption.NetStatus 需要不小於 -1 的 LatencyMs（-1 為真實延遲）和 #RRGGBB 格式的 Color，訊號覆寫已停用。",
   "Server.Log.PacketHandlerFailed": "處理 {0} 時出錯。",
   "Server.Log.PacketTooLarge": "已捨棄 {0}（{1} 位元組）：超過 KCP 單則訊息 {2} 位元組的上限，用戶端會一直等待這個回應。",
   "Server.Log.PlayerConnected": "玩家 {0} 已從 {1} 連線。",

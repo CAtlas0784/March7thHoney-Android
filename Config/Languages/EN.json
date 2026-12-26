@@ -568,7 +568,7 @@
   "Server.Log.MissionScheduleUnavailable": "MainMissionSchedule.json could not be loaded; event quests follow their gates only.",
   "Server.Log.MuipAdminKey": "Muipserver Admin key: {0}",
   "Server.Log.MuipCommand": "MUIP session {0} ran a command on UID {1}: {2}",
-  "Server.Log.NetStatusInvalid": "ServerOption.NetStatus needs a non-negative LatencyMs and a #RRGGBB Color; the signal override is disabled.",
+  "Server.Log.NetStatusInvalid": "ServerOption.NetStatus needs a LatencyMs of -1 (real latency) or more and a #RRGGBB Color; the signal override is disabled.",
   "Server.Log.PacketHandlerFailed": "Error while handling {0}.",
   "Server.Log.PacketTooLarge": "Dropped {0} ({1} bytes): over the {2}-byte KCP message limit. The client will wait forever for this response.",
   "Server.Log.PlayerConnected": "Player {0} connected from {1}.",

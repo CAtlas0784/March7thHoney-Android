@@ -203,15 +203,18 @@ public class ServerOption
 
 public class NetStatusConfig
 {
-    public bool Enabled { get; set; } = false;
-    public int LatencyMs { get; set; } = 37;
+    /// <summary><see cref="LatencyMs" /> value that recolours the indicator but keeps the real latency.</summary>
+    public const int RealLatency = -1;
+
+    public bool Enabled { get; set; } = true;
+    public int LatencyMs { get; set; } = RealLatency;
     public string Color { get; set; } = "#FEC6DF";
 
     public bool TryGetColor(out int rgb)
     {
         rgb = 0;
         var color = Color?.Trim();
-        return LatencyMs >= 0 && color is { Length: 7 } && color[0] == '#' &&
+        return LatencyMs >= RealLatency && color is { Length: 7 } && color[0] == '#' &&
                int.TryParse(color.AsSpan(1), System.Globalization.NumberStyles.AllowHexSpecifier,
                    System.Globalization.CultureInfo.InvariantCulture, out rgb);
     }
@@ -232,7 +235,7 @@ public class ChallengePeakOption
 public class WatermarkConfig
 {
     public bool Enabled { get; set; } = true;
-    public string Line1Template { get; set; } = "{nickname}｜{serverName}";
+    public string Line1Template { get; set; } = "March7thHoney";
     public string Line2Template { get; set; } = "{version}｜ {uid}";
     public double FontSize { get; set; } = 76.0;
     public bool UseGradient { get; set; } = true;
