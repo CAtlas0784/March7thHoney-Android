@@ -20,14 +20,18 @@ public static class MissionSyncBuilder
             ReplaceCustomValueRecord(target, record);
     }
 
-    public static void NoteAcceptedSub(MissionSync sync, int subId)
+    /// <summary>
+    ///     LEBFLAKCJCM makes the client drop the sub, with its custom values, before it reads the new state. The official
+    ///     4.8 server lists the opening subs of a main that starts there, and leaves out a sub that follows another one.
+    /// </summary>
+    public static void NoteAcceptedSub(MissionSync sync, int subId, bool opensMain = false)
     {
         sync.MissionList.Add(new Proto.Mission
         {
             Id = (uint)subId,
             Status = MissionStatus.MissionDoing
         });
-        if (subId > 0) sync.LEBFLAKCJCM.Add((uint)subId);
+        if (opensMain && subId > 0) sync.LEBFLAKCJCM.Add((uint)subId);
     }
 
     public static void NotePreparedSub(MissionSync sync, int subId)
