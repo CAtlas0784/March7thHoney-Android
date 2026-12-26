@@ -107,6 +107,7 @@ These commands use the server's existing target selection and permissions. An ad
 | `/grid dl <level>` | `command.grid` | Set the starting enemy difficulty of the next run to 70–200. All chapters need that level in their tables. The override becomes part of the run snapshot after a successful start. |
 | `/set <avatarID|all> plus [on|off]` | `command.avatar` | Toggle ExRank on owned paths without consuming materials. The default is on. The batch guard covers `all`. |
 | `/clear <itemID>` | `command.clear` | Clear the selected stack or removable currency. Characters, light cones, relics and progression counters are excluded. |
+| `/build <avatarID>`, `/build team`, `/build all` | `command.relic` | Equip the relics of `Config/Custom/RelicBuild.json` on one owned avatar path, the current lineup or every owned path: the first recommended sets and main stats at the maximum level, with nine substat rolls of the highest quality. Relics worn before stay in the inventory. Identical relics are reused. |
 | `/relic … -max` | `command.relic` | Give each substat its highest roll quality while keeping its roll count. |
 | `/avatar del <avatarID> --dry-run` | `command.avatar` and `command.remove` | Preview the same removal as `/remove avatar`. Replace `--dry-run` with `confirm` to delete the character, release equipment and repair lineups. The Trailblazer and the last playable character are protected. |
 

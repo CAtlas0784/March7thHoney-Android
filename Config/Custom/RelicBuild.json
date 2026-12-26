@@ -1,0 +1,828 @@
+{
+  "Avatars": {
+    "1001": [
+      {"RelicID": 61031, "MainAffixID": 1, "SubAffixes": {"6": 3, "7": 2, "10": 2, "11": 2}},
+      {"RelicID": 61032, "MainAffixID": 1, "SubAffixes": {"6": 3, "7": 2, "10": 2, "11": 2}},
+      {"RelicID": 61033, "MainAffixID": 3, "SubAffixes": {"7": 3, "10": 3, "11": 2, "3": 1}},
+      {"RelicID": 61034, "MainAffixID": 4, "SubAffixes": {"6": 3, "10": 3, "11": 2, "3": 1}},
+      {"RelicID": 63045, "MainAffixID": 3, "SubAffixes": {"7": 3, "10": 3, "11": 2, "3": 1}},
+      {"RelicID": 63046, "MainAffixID": 5, "SubAffixes": {"7": 3, "10": 3, "11": 2, "3": 1}}
+    ],
+    "1002": [
+      {"RelicID": 61101, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61102, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61103, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61104, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63115, "MainAffixID": 8, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63116, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1003": [
+      {"RelicID": 61151, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61152, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61153, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61154, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63065, "MainAffixID": 5, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63066, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1004": [
+      {"RelicID": 61171, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61172, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61173, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 2, "7": 2, "10": 2}},
+      {"RelicID": 61174, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 2, "5": 2, "10": 2}},
+      {"RelicID": 63095, "MainAffixID": 10, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63096, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 2, "7": 2, "10": 2}}
+    ],
+    "1005": [
+      {"RelicID": 61161, "MainAffixID": 1, "SubAffixes": {"5": 3, "7": 3, "10": 2, "2": 1}},
+      {"RelicID": 61162, "MainAffixID": 1, "SubAffixes": {"5": 3, "7": 3, "10": 2, "4": 1}},
+      {"RelicID": 61163, "MainAffixID": 7, "SubAffixes": {"5": 4, "7": 3, "2": 1, "4": 1}},
+      {"RelicID": 61164, "MainAffixID": 4, "SubAffixes": {"5": 4, "10": 3, "2": 1, "4": 1}},
+      {"RelicID": 63225, "MainAffixID": 7, "SubAffixes": {"5": 3, "7": 3, "10": 2, "2": 1}},
+      {"RelicID": 63226, "MainAffixID": 2, "SubAffixes": {"5": 3, "7": 3, "10": 2, "2": 1}}
+    ],
+    "1006": [
+      {"RelicID": 61081, "MainAffixID": 1, "SubAffixes": {"7": 3, "10": 2, "8": 2, "9": 2}},
+      {"RelicID": 61082, "MainAffixID": 1, "SubAffixes": {"7": 3, "10": 2, "8": 2, "9": 2}},
+      {"RelicID": 61083, "MainAffixID": 7, "SubAffixes": {"7": 3, "8": 2, "9": 2, "5": 2}},
+      {"RelicID": 61084, "MainAffixID": 4, "SubAffixes": {"10": 3, "8": 2, "9": 2, "5": 2}},
+      {"RelicID": 63125, "MainAffixID": 9, "SubAffixes": {"7": 3, "10": 2, "8": 2, "9": 2}},
+      {"RelicID": 63126, "MainAffixID": 2, "SubAffixes": {"7": 3, "10": 2, "8": 2, "9": 2}}
+    ],
+    "1008": [
+      {"RelicID": 61091, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61092, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61093, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61094, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63095, "MainAffixID": 7, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63096, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1009": [
+      {"RelicID": 61141, "MainAffixID": 1, "SubAffixes": {"7": 3, "5": 2, "8": 2, "9": 2}},
+      {"RelicID": 61142, "MainAffixID": 1, "SubAffixes": {"7": 3, "5": 2, "8": 2, "9": 2}},
+      {"RelicID": 61143, "MainAffixID": 1, "SubAffixes": {"7": 3, "5": 2, "8": 2, "9": 2}},
+      {"RelicID": 61144, "MainAffixID": 4, "SubAffixes": {"5": 3, "8": 3, "9": 2, "2": 1}},
+      {"RelicID": 63025, "MainAffixID": 5, "SubAffixes": {"7": 3, "5": 2, "8": 2, "9": 2}},
+      {"RelicID": 63026, "MainAffixID": 2, "SubAffixes": {"7": 3, "5": 2, "8": 2, "9": 2}}
+    ],
+    "1013": [
+      {"RelicID": 61041, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61042, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61043, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61044, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63135, "MainAffixID": 6, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63136, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1014": [
+      {"RelicID": 61261, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61262, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61263, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61264, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63285, "MainAffixID": 8, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63286, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1015": [
+      {"RelicID": 61081, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61082, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61083, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61084, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63095, "MainAffixID": 9, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63096, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1101": [
+      {"RelicID": 61141, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "11": 2, "4": 1}},
+      {"RelicID": 61142, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "11": 2, "4": 1}},
+      {"RelicID": 61143, "MainAffixID": 5, "SubAffixes": {"7": 4, "11": 3, "4": 1, "6": 1}},
+      {"RelicID": 61144, "MainAffixID": 4, "SubAffixes": {"9": 4, "11": 3, "4": 1, "6": 1}},
+      {"RelicID": 63175, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "11": 2, "6": 1}},
+      {"RelicID": 63176, "MainAffixID": 2, "SubAffixes": {"9": 3, "7": 3, "11": 2, "4": 1}}
+    ],
+    "1102": [
+      {"RelicID": 61081, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61082, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61083, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61084, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63115, "MainAffixID": 9, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63116, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1103": [
+      {"RelicID": 61091, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61092, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61093, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61094, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63015, "MainAffixID": 7, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63016, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1104": [
+      {"RelicID": 61031, "MainAffixID": 1, "SubAffixes": {"6": 3, "7": 2, "10": 2, "11": 2}},
+      {"RelicID": 61032, "MainAffixID": 1, "SubAffixes": {"6": 3, "7": 2, "10": 2, "11": 2}},
+      {"RelicID": 61033, "MainAffixID": 3, "SubAffixes": {"7": 3, "10": 3, "11": 2, "3": 1}},
+      {"RelicID": 61034, "MainAffixID": 4, "SubAffixes": {"6": 3, "10": 3, "11": 2, "3": 1}},
+      {"RelicID": 63045, "MainAffixID": 3, "SubAffixes": {"7": 3, "10": 3, "11": 2, "3": 1}},
+      {"RelicID": 63046, "MainAffixID": 2, "SubAffixes": {"6": 3, "7": 2, "10": 2, "11": 2}}
+    ],
+    "1105": [
+      {"RelicID": 61011, "MainAffixID": 1, "SubAffixes": {"4": 3, "7": 3, "11": 2, "6": 1}},
+      {"RelicID": 61012, "MainAffixID": 1, "SubAffixes": {"4": 3, "7": 3, "11": 2, "1": 1}},
+      {"RelicID": 61013, "MainAffixID": 6, "SubAffixes": {"4": 3, "7": 3, "11": 2, "1": 1}},
+      {"RelicID": 61014, "MainAffixID": 4, "SubAffixes": {"4": 4, "11": 3, "1": 1, "6": 1}},
+      {"RelicID": 63025, "MainAffixID": 1, "SubAffixes": {"7": 4, "11": 3, "1": 1, "6": 1}},
+      {"RelicID": 63026, "MainAffixID": 3, "SubAffixes": {"7": 4, "11": 3, "1": 1, "6": 1}}
+    ],
+    "1106": [
+      {"RelicID": 61041, "MainAffixID": 1, "SubAffixes": {"7": 3, "10": 2, "8": 2, "9": 2}},
+      {"RelicID": 61042, "MainAffixID": 1, "SubAffixes": {"7": 3, "10": 2, "8": 2, "9": 2}},
+      {"RelicID": 61043, "MainAffixID": 7, "SubAffixes": {"7": 3, "8": 2, "9": 2, "5": 2}},
+      {"RelicID": 61044, "MainAffixID": 4, "SubAffixes": {"10": 3, "8": 2, "9": 2, "5": 2}},
+      {"RelicID": 63125, "MainAffixID": 1, "SubAffixes": {"7": 3, "10": 2, "8": 2, "9": 2}},
+      {"RelicID": 63126, "MainAffixID": 2, "SubAffixes": {"7": 3, "10": 2, "8": 2, "9": 2}}
+    ],
+    "1107": [
+      {"RelicID": 61051, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61052, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61053, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61054, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63065, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63066, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}}
+    ],
+    "1108": [
+      {"RelicID": 61101, "MainAffixID": 1, "SubAffixes": {"5": 3, "7": 3, "10": 2, "2": 1}},
+      {"RelicID": 61102, "MainAffixID": 1, "SubAffixes": {"5": 3, "7": 3, "10": 2, "4": 1}},
+      {"RelicID": 61103, "MainAffixID": 2, "SubAffixes": {"7": 4, "10": 3, "2": 1, "4": 1}},
+      {"RelicID": 61104, "MainAffixID": 4, "SubAffixes": {"5": 4, "10": 3, "2": 1, "4": 1}},
+      {"RelicID": 63015, "MainAffixID": 8, "SubAffixes": {"5": 3, "7": 3, "10": 2, "2": 1}},
+      {"RelicID": 63016, "MainAffixID": 4, "SubAffixes": {"7": 4, "10": 3, "2": 1, "4": 1}}
+    ],
+    "1109": [
+      {"RelicID": 61171, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61172, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61173, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61174, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63015, "MainAffixID": 5, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63016, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1110": [
+      {"RelicID": 61011, "MainAffixID": 1, "SubAffixes": {"4": 3, "7": 3, "11": 2, "6": 1}},
+      {"RelicID": 61012, "MainAffixID": 1, "SubAffixes": {"4": 3, "7": 3, "11": 2, "1": 1}},
+      {"RelicID": 61013, "MainAffixID": 6, "SubAffixes": {"4": 3, "7": 3, "11": 2, "1": 1}},
+      {"RelicID": 61014, "MainAffixID": 4, "SubAffixes": {"4": 4, "11": 3, "1": 1, "6": 1}},
+      {"RelicID": 63025, "MainAffixID": 1, "SubAffixes": {"7": 4, "11": 3, "1": 1, "6": 1}},
+      {"RelicID": 63026, "MainAffixID": 3, "SubAffixes": {"7": 4, "11": 3, "1": 1, "6": 1}}
+    ],
+    "1111": [
+      {"RelicID": 61051, "MainAffixID": 1, "SubAffixes": {"5": 3, "7": 2, "12": 2, "8": 2}},
+      {"RelicID": 61052, "MainAffixID": 1, "SubAffixes": {"5": 3, "7": 2, "12": 2, "8": 2}},
+      {"RelicID": 61053, "MainAffixID": 2, "SubAffixes": {"7": 3, "12": 2, "8": 2, "9": 2}},
+      {"RelicID": 61054, "MainAffixID": 4, "SubAffixes": {"5": 3, "12": 2, "8": 2, "9": 2}},
+      {"RelicID": 63015, "MainAffixID": 4, "SubAffixes": {"5": 3, "7": 2, "12": 2, "8": 2}},
+      {"RelicID": 63016, "MainAffixID": 4, "SubAffixes": {"7": 3, "12": 2, "8": 2, "9": 2}}
+    ],
+    "1112": [
+      {"RelicID": 61151, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61152, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61153, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61154, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63185, "MainAffixID": 5, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63186, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1201": [
+      {"RelicID": 61081, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61082, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61083, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61084, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63095, "MainAffixID": 9, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63096, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1202": [
+      {"RelicID": 61211, "MainAffixID": 1, "SubAffixes": {"7": 3, "5": 3, "11": 2, "2": 1}},
+      {"RelicID": 61212, "MainAffixID": 1, "SubAffixes": {"7": 3, "5": 3, "11": 2, "4": 1}},
+      {"RelicID": 61213, "MainAffixID": 2, "SubAffixes": {"7": 4, "11": 3, "2": 1, "4": 1}},
+      {"RelicID": 61214, "MainAffixID": 4, "SubAffixes": {"5": 4, "11": 3, "2": 1, "4": 1}},
+      {"RelicID": 63085, "MainAffixID": 2, "SubAffixes": {"7": 4, "11": 3, "2": 1, "4": 1}},
+      {"RelicID": 63086, "MainAffixID": 2, "SubAffixes": {"7": 3, "5": 3, "11": 2, "2": 1}}
+    ],
+    "1203": [
+      {"RelicID": 61011, "MainAffixID": 1, "SubAffixes": {"5": 3, "7": 3, "11": 2, "2": 1}},
+      {"RelicID": 61012, "MainAffixID": 1, "SubAffixes": {"5": 3, "7": 3, "11": 2, "4": 1}},
+      {"RelicID": 61013, "MainAffixID": 6, "SubAffixes": {"5": 3, "7": 3, "11": 2, "2": 1}},
+      {"RelicID": 61014, "MainAffixID": 4, "SubAffixes": {"5": 4, "11": 3, "2": 1, "4": 1}},
+      {"RelicID": 63015, "MainAffixID": 2, "SubAffixes": {"7": 4, "11": 3, "2": 1, "4": 1}},
+      {"RelicID": 63016, "MainAffixID": 4, "SubAffixes": {"7": 4, "11": 3, "2": 1, "4": 1}}
+    ],
+    "1204": [
+      {"RelicID": 61151, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61152, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61153, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61154, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63185, "MainAffixID": 7, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63186, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1205": [
+      {"RelicID": 61131, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}},
+      {"RelicID": 61132, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}},
+      {"RelicID": 61133, "MainAffixID": 4, "SubAffixes": {"9": 3, "4": 3, "7": 2, "1": 1}},
+      {"RelicID": 61134, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "4": 2, "1": 1}},
+      {"RelicID": 63195, "MainAffixID": 8, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}},
+      {"RelicID": 63196, "MainAffixID": 3, "SubAffixes": {"8": 3, "9": 3, "7": 2, "1": 1}}
+    ],
+    "1206": [
+      {"RelicID": 61051, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61052, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61053, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 2, "7": 2, "12": 2}},
+      {"RelicID": 61054, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 2, "5": 2, "12": 2}},
+      {"RelicID": 63115, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63116, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 2, "7": 2, "12": 2}}
+    ],
+    "1207": [
+      {"RelicID": 61021, "MainAffixID": 1, "SubAffixes": {"7": 3, "5": 2, "8": 2, "9": 2}},
+      {"RelicID": 61022, "MainAffixID": 1, "SubAffixes": {"7": 3, "5": 2, "8": 2, "9": 2}},
+      {"RelicID": 61023, "MainAffixID": 4, "SubAffixes": {"7": 3, "5": 3, "9": 2, "2": 1}},
+      {"RelicID": 61024, "MainAffixID": 4, "SubAffixes": {"5": 3, "8": 3, "9": 2, "2": 1}},
+      {"RelicID": 63025, "MainAffixID": 10, "SubAffixes": {"7": 3, "5": 2, "8": 2, "9": 2}},
+      {"RelicID": 63026, "MainAffixID": 2, "SubAffixes": {"7": 3, "5": 2, "8": 2, "9": 2}}
+    ],
+    "1208": [
+      {"RelicID": 61131, "MainAffixID": 1, "SubAffixes": {"4": 3, "6": 2, "11": 2, "7": 2}},
+      {"RelicID": 61132, "MainAffixID": 1, "SubAffixes": {"4": 3, "6": 2, "11": 2, "7": 2}},
+      {"RelicID": 61133, "MainAffixID": 1, "SubAffixes": {"6": 3, "11": 3, "7": 2, "1": 1}},
+      {"RelicID": 61134, "MainAffixID": 4, "SubAffixes": {"4": 3, "6": 3, "11": 2, "1": 1}},
+      {"RelicID": 63025, "MainAffixID": 1, "SubAffixes": {"6": 3, "11": 3, "7": 2, "1": 1}},
+      {"RelicID": 63026, "MainAffixID": 2, "SubAffixes": {"4": 3, "6": 2, "11": 2, "7": 2}}
+    ],
+    "1209": [
+      {"RelicID": 61041, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61042, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61043, "MainAffixID": 5, "SubAffixes": {"8": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61044, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63115, "MainAffixID": 6, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63116, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1210": [
+      {"RelicID": 61161, "MainAffixID": 1, "SubAffixes": {"5": 3, "7": 3, "10": 2, "2": 1}},
+      {"RelicID": 61162, "MainAffixID": 1, "SubAffixes": {"5": 3, "7": 3, "10": 2, "12": 1}},
+      {"RelicID": 61163, "MainAffixID": 2, "SubAffixes": {"7": 4, "10": 3, "2": 1, "12": 1}},
+      {"RelicID": 61164, "MainAffixID": 4, "SubAffixes": {"5": 4, "10": 3, "2": 1, "12": 1}},
+      {"RelicID": 63015, "MainAffixID": 5, "SubAffixes": {"5": 3, "7": 3, "10": 2, "2": 1}},
+      {"RelicID": 63016, "MainAffixID": 4, "SubAffixes": {"7": 4, "10": 3, "2": 1, "12": 1}}
+    ],
+    "1211": [
+      {"RelicID": 61011, "MainAffixID": 1, "SubAffixes": {"4": 3, "7": 3, "11": 2, "6": 1}},
+      {"RelicID": 61012, "MainAffixID": 1, "SubAffixes": {"4": 3, "7": 3, "11": 2, "1": 1}},
+      {"RelicID": 61013, "MainAffixID": 6, "SubAffixes": {"4": 3, "7": 3, "11": 2, "1": 1}},
+      {"RelicID": 61014, "MainAffixID": 4, "SubAffixes": {"4": 4, "11": 3, "1": 1, "6": 1}},
+      {"RelicID": 63025, "MainAffixID": 1, "SubAffixes": {"7": 4, "11": 3, "1": 1, "6": 1}},
+      {"RelicID": 63026, "MainAffixID": 3, "SubAffixes": {"7": 4, "11": 3, "1": 1, "6": 1}}
+    ],
+    "1212": [
+      {"RelicID": 61221, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}},
+      {"RelicID": 61222, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}},
+      {"RelicID": 61223, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "7": 2, "1": 1}},
+      {"RelicID": 61224, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "4": 2, "1": 1}},
+      {"RelicID": 63195, "MainAffixID": 6, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}},
+      {"RelicID": 63196, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}}
+    ],
+    "1213": [
+      {"RelicID": 61341, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61342, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61343, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61344, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63095, "MainAffixID": 10, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63096, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1214": [
+      {"RelicID": 61081, "MainAffixID": 1, "SubAffixes": {"12": 3, "8": 2, "9": 2, "5": 2}},
+      {"RelicID": 61082, "MainAffixID": 1, "SubAffixes": {"12": 3, "8": 2, "9": 2, "5": 2}},
+      {"RelicID": 61083, "MainAffixID": 4, "SubAffixes": {"12": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61084, "MainAffixID": 4, "SubAffixes": {"12": 3, "8": 2, "9": 2, "5": 2}},
+      {"RelicID": 63075, "MainAffixID": 9, "SubAffixes": {"12": 3, "8": 2, "9": 2, "5": 2}},
+      {"RelicID": 63076, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}}
+    ],
+    "1215": [
+      {"RelicID": 61141, "MainAffixID": 1, "SubAffixes": {"7": 4, "11": 3, "12": 1, "4": 1}},
+      {"RelicID": 61142, "MainAffixID": 1, "SubAffixes": {"7": 4, "11": 3, "12": 1, "4": 1}},
+      {"RelicID": 61143, "MainAffixID": 1, "SubAffixes": {"7": 4, "11": 3, "12": 1, "6": 1}},
+      {"RelicID": 61144, "MainAffixID": 4, "SubAffixes": {"11": 6, "12": 1, "4": 1, "6": 1}},
+      {"RelicID": 63175, "MainAffixID": 1, "SubAffixes": {"7": 4, "11": 3, "12": 1, "6": 1}},
+      {"RelicID": 63176, "MainAffixID": 2, "SubAffixes": {"7": 4, "11": 3, "12": 1, "4": 1}}
+    ],
+    "1217": [
+      {"RelicID": 61011, "MainAffixID": 1, "SubAffixes": {"4": 3, "7": 3, "11": 2, "6": 1}},
+      {"RelicID": 61012, "MainAffixID": 1, "SubAffixes": {"4": 3, "7": 3, "11": 2, "1": 1}},
+      {"RelicID": 61013, "MainAffixID": 6, "SubAffixes": {"4": 3, "7": 3, "11": 2, "1": 1}},
+      {"RelicID": 61014, "MainAffixID": 4, "SubAffixes": {"4": 4, "11": 3, "1": 1, "6": 1}},
+      {"RelicID": 63025, "MainAffixID": 1, "SubAffixes": {"7": 4, "11": 3, "1": 1, "6": 1}},
+      {"RelicID": 63026, "MainAffixID": 2, "SubAffixes": {"4": 3, "7": 3, "11": 2, "1": 1}}
+    ],
+    "1218": [
+      {"RelicID": 61161, "MainAffixID": 1, "SubAffixes": {"10": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61162, "MainAffixID": 1, "SubAffixes": {"10": 3, "5": 3, "7": 2, "4": 1}},
+      {"RelicID": 61163, "MainAffixID": 7, "SubAffixes": {"5": 4, "7": 3, "2": 1, "4": 1}},
+      {"RelicID": 61164, "MainAffixID": 4, "SubAffixes": {"10": 4, "5": 3, "2": 1, "4": 1}},
+      {"RelicID": 63035, "MainAffixID": 5, "SubAffixes": {"10": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 63036, "MainAffixID": 2, "SubAffixes": {"10": 3, "5": 3, "7": 2, "2": 1}}
+    ],
+    "1220": [
+      {"RelicID": 61201, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61202, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61203, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61204, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63155, "MainAffixID": 8, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63156, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1221": [
+      {"RelicID": 61201, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61202, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61203, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61204, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63155, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63156, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1222": [
+      {"RelicID": 61361, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 61362, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 3, "5": 2, "11": 1}},
+      {"RelicID": 61363, "MainAffixID": 6, "SubAffixes": {"12": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 61364, "MainAffixID": 4, "SubAffixes": {"12": 4, "5": 3, "2": 1, "11": 1}},
+      {"RelicID": 63305, "MainAffixID": 2, "SubAffixes": {"12": 4, "7": 3, "2": 1, "11": 1}},
+      {"RelicID": 63306, "MainAffixID": 2, "SubAffixes": {"12": 3, "7": 3, "5": 2, "2": 1}}
+    ],
+    "1223": [
+      {"RelicID": 61171, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61172, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61173, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61174, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63155, "MainAffixID": 7, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63156, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1224": [
+      {"RelicID": 61021, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61022, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61023, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61024, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63095, "MainAffixID": 10, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63096, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1225": [
+      {"RelicID": 61191, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 3, "10": 2, "4": 1}},
+      {"RelicID": 61192, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 3, "10": 2, "4": 1}},
+      {"RelicID": 61193, "MainAffixID": 7, "SubAffixes": {"12": 4, "7": 3, "4": 1, "6": 1}},
+      {"RelicID": 61194, "MainAffixID": 4, "SubAffixes": {"12": 4, "10": 3, "4": 1, "6": 1}},
+      {"RelicID": 63165, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 3, "10": 2, "6": 1}},
+      {"RelicID": 63166, "MainAffixID": 2, "SubAffixes": {"12": 3, "7": 3, "10": 2, "4": 1}}
+    ],
+    "1301": [
+      {"RelicID": 61191, "MainAffixID": 1, "SubAffixes": {"7": 3, "12": 3, "11": 2, "4": 1}},
+      {"RelicID": 61192, "MainAffixID": 1, "SubAffixes": {"7": 3, "12": 3, "11": 2, "4": 1}},
+      {"RelicID": 61193, "MainAffixID": 6, "SubAffixes": {"7": 3, "12": 3, "11": 2, "4": 1}},
+      {"RelicID": 61194, "MainAffixID": 4, "SubAffixes": {"12": 4, "11": 3, "4": 1, "6": 1}},
+      {"RelicID": 63165, "MainAffixID": 1, "SubAffixes": {"7": 3, "12": 3, "11": 2, "6": 1}},
+      {"RelicID": 63166, "MainAffixID": 1, "SubAffixes": {"7": 4, "11": 3, "4": 1, "6": 1}}
+    ],
+    "1302": [
+      {"RelicID": 61221, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61222, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61223, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61224, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63065, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63066, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1303": [
+      {"RelicID": 61181, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 3, "11": 2, "4": 1}},
+      {"RelicID": 61182, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 3, "11": 2, "4": 1}},
+      {"RelicID": 61183, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 3, "11": 2, "6": 1}},
+      {"RelicID": 61184, "MainAffixID": 4, "SubAffixes": {"12": 4, "11": 3, "4": 1, "6": 1}},
+      {"RelicID": 63075, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 3, "11": 2, "6": 1}},
+      {"RelicID": 63076, "MainAffixID": 1, "SubAffixes": {"7": 4, "11": 3, "4": 1, "6": 1}}
+    ],
+    "1304": [
+      {"RelicID": 61031, "MainAffixID": 1, "SubAffixes": {"6": 3, "8": 2, "9": 2, "7": 2}},
+      {"RelicID": 61032, "MainAffixID": 1, "SubAffixes": {"6": 3, "8": 2, "9": 2, "7": 2}},
+      {"RelicID": 61033, "MainAffixID": 3, "SubAffixes": {"8": 3, "9": 3, "7": 2, "3": 1}},
+      {"RelicID": 61034, "MainAffixID": 3, "SubAffixes": {"8": 3, "9": 3, "7": 2, "3": 1}},
+      {"RelicID": 63065, "MainAffixID": 3, "SubAffixes": {"8": 3, "9": 3, "7": 2, "3": 1}},
+      {"RelicID": 63066, "MainAffixID": 5, "SubAffixes": {"8": 3, "9": 3, "7": 2, "3": 1}}
+    ],
+    "1305": [
+      {"RelicID": 61171, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61172, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61173, "MainAffixID": 5, "SubAffixes": {"8": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61174, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63155, "MainAffixID": 10, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63156, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1306": [
+      {"RelicID": 61211, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "11": 2, "4": 1}},
+      {"RelicID": 61212, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "11": 2, "4": 1}},
+      {"RelicID": 61213, "MainAffixID": 5, "SubAffixes": {"7": 4, "11": 3, "4": 1, "6": 1}},
+      {"RelicID": 61214, "MainAffixID": 4, "SubAffixes": {"9": 4, "11": 3, "4": 1, "6": 1}},
+      {"RelicID": 63175, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "11": 2, "6": 1}},
+      {"RelicID": 63176, "MainAffixID": 2, "SubAffixes": {"9": 3, "7": 3, "11": 2, "4": 1}}
+    ],
+    "1307": [
+      {"RelicID": 61161, "MainAffixID": 1, "SubAffixes": {"5": 3, "10": 3, "7": 2, "2": 1}},
+      {"RelicID": 61162, "MainAffixID": 1, "SubAffixes": {"5": 3, "10": 3, "7": 2, "4": 1}},
+      {"RelicID": 61163, "MainAffixID": 7, "SubAffixes": {"5": 4, "7": 3, "2": 1, "4": 1}},
+      {"RelicID": 61164, "MainAffixID": 2, "SubAffixes": {"10": 4, "7": 3, "2": 1, "4": 1}},
+      {"RelicID": 63035, "MainAffixID": 8, "SubAffixes": {"5": 3, "10": 3, "7": 2, "2": 1}},
+      {"RelicID": 63036, "MainAffixID": 4, "SubAffixes": {"10": 4, "7": 3, "2": 1, "4": 1}}
+    ],
+    "1308": [
+      {"RelicID": 61171, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61172, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61173, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61174, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63145, "MainAffixID": 7, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63146, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1309": [
+      {"RelicID": 61021, "MainAffixID": 1, "SubAffixes": {"5": 3, "2": 3, "7": 2, "11": 1}},
+      {"RelicID": 61022, "MainAffixID": 1, "SubAffixes": {"5": 4, "7": 3, "11": 1, "4": 1}},
+      {"RelicID": 61023, "MainAffixID": 2, "SubAffixes": {"2": 4, "7": 3, "11": 1, "4": 1}},
+      {"RelicID": 61024, "MainAffixID": 2, "SubAffixes": {"2": 4, "7": 3, "11": 1, "4": 1}},
+      {"RelicID": 63025, "MainAffixID": 2, "SubAffixes": {"2": 4, "7": 3, "11": 1, "4": 1}},
+      {"RelicID": 63026, "MainAffixID": 2, "SubAffixes": {"5": 3, "2": 3, "7": 2, "11": 1}}
+    ],
+    "1310": [
+      {"RelicID": 61191, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 61192, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 3, "5": 2, "4": 1}},
+      {"RelicID": 61193, "MainAffixID": 2, "SubAffixes": {"12": 4, "7": 3, "2": 1, "4": 1}},
+      {"RelicID": 61194, "MainAffixID": 4, "SubAffixes": {"12": 4, "5": 3, "2": 1, "4": 1}},
+      {"RelicID": 63165, "MainAffixID": 2, "SubAffixes": {"12": 4, "7": 3, "2": 1, "4": 1}},
+      {"RelicID": 63166, "MainAffixID": 1, "SubAffixes": {"7": 4, "5": 3, "2": 1, "4": 1}}
+    ],
+    "1312": [
+      {"RelicID": 61041, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61042, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61043, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61044, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63065, "MainAffixID": 6, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63066, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1313": [
+      {"RelicID": 61211, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "11": 2, "4": 1}},
+      {"RelicID": 61212, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "11": 2, "4": 1}},
+      {"RelicID": 61213, "MainAffixID": 5, "SubAffixes": {"7": 4, "11": 3, "4": 1, "6": 1}},
+      {"RelicID": 61214, "MainAffixID": 4, "SubAffixes": {"9": 4, "11": 3, "4": 1, "6": 1}},
+      {"RelicID": 63175, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "11": 2, "6": 1}},
+      {"RelicID": 63176, "MainAffixID": 2, "SubAffixes": {"9": 3, "7": 3, "11": 2, "4": 1}}
+    ],
+    "1314": [
+      {"RelicID": 61081, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61082, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61083, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61084, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63135, "MainAffixID": 9, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63136, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}}
+    ],
+    "1315": [
+      {"RelicID": 61351, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 2, "8": 2, "9": 2}},
+      {"RelicID": 61352, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 2, "8": 2, "9": 2}},
+      {"RelicID": 61353, "MainAffixID": 4, "SubAffixes": {"12": 3, "7": 3, "9": 2, "4": 1}},
+      {"RelicID": 61354, "MainAffixID": 4, "SubAffixes": {"12": 3, "8": 3, "9": 2, "4": 1}},
+      {"RelicID": 63315, "MainAffixID": 4, "SubAffixes": {"12": 3, "7": 2, "8": 2, "9": 2}},
+      {"RelicID": 63316, "MainAffixID": 1, "SubAffixes": {"7": 3, "8": 3, "9": 2, "4": 1}}
+    ],
+    "1317": [
+      {"RelicID": 61351, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 2, "8": 2, "9": 2}},
+      {"RelicID": 61352, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 2, "8": 2, "9": 2}},
+      {"RelicID": 61353, "MainAffixID": 5, "SubAffixes": {"12": 3, "7": 3, "8": 2, "4": 1}},
+      {"RelicID": 61354, "MainAffixID": 4, "SubAffixes": {"12": 3, "8": 3, "9": 2, "4": 1}},
+      {"RelicID": 63315, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 2, "8": 2, "9": 2}},
+      {"RelicID": 63316, "MainAffixID": 2, "SubAffixes": {"12": 3, "7": 2, "8": 2, "9": 2}}
+    ],
+    "1321": [
+      {"RelicID": 61191, "MainAffixID": 1, "SubAffixes": {"12": 4, "7": 3, "4": 1, "6": 1}},
+      {"RelicID": 61192, "MainAffixID": 1, "SubAffixes": {"12": 4, "7": 3, "4": 1, "6": 1}},
+      {"RelicID": 61193, "MainAffixID": 1, "SubAffixes": {"12": 4, "7": 3, "6": 1, "1": 1}},
+      {"RelicID": 61194, "MainAffixID": 4, "SubAffixes": {"12": 6, "4": 1, "6": 1, "1": 1}},
+      {"RelicID": 63165, "MainAffixID": 1, "SubAffixes": {"12": 4, "7": 3, "6": 1, "1": 1}},
+      {"RelicID": 63166, "MainAffixID": 1, "SubAffixes": {"7": 6, "4": 1, "6": 1, "1": 1}}
+    ],
+    "1401": [
+      {"RelicID": 61221, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61222, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61223, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61224, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63145, "MainAffixID": 6, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63146, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1402": [
+      {"RelicID": 61231, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61232, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61233, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61234, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63185, "MainAffixID": 7, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63186, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}}
+    ],
+    "1403": [
+      {"RelicID": 61241, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "4": 2, "7": 1}},
+      {"RelicID": 61242, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "4": 2, "1": 1}},
+      {"RelicID": 61243, "MainAffixID": 5, "SubAffixes": {"8": 4, "4": 3, "1": 1, "7": 1}},
+      {"RelicID": 61244, "MainAffixID": 1, "SubAffixes": {"8": 4, "9": 3, "1": 1, "7": 1}},
+      {"RelicID": 63195, "MainAffixID": 9, "SubAffixes": {"8": 3, "9": 3, "4": 2, "1": 1}},
+      {"RelicID": 63196, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "4": 2, "1": 1}}
+    ],
+    "1404": [
+      {"RelicID": 61221, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}},
+      {"RelicID": 61222, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}},
+      {"RelicID": 61223, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "7": 2, "1": 1}},
+      {"RelicID": 61224, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "4": 2, "1": 1}},
+      {"RelicID": 63195, "MainAffixID": 10, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}},
+      {"RelicID": 63196, "MainAffixID": 3, "SubAffixes": {"8": 3, "9": 3, "7": 2, "1": 1}}
+    ],
+    "1405": [
+      {"RelicID": 61101, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61102, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61103, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61104, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63095, "MainAffixID": 8, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63096, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}}
+    ],
+    "1406": [
+      {"RelicID": 61171, "MainAffixID": 1, "SubAffixes": {"7": 3, "5": 2, "9": 2, "8": 2}},
+      {"RelicID": 61172, "MainAffixID": 1, "SubAffixes": {"7": 3, "5": 2, "9": 2, "8": 2}},
+      {"RelicID": 61173, "MainAffixID": 5, "SubAffixes": {"7": 3, "5": 3, "8": 2, "2": 1}},
+      {"RelicID": 61174, "MainAffixID": 4, "SubAffixes": {"5": 3, "9": 3, "8": 2, "2": 1}},
+      {"RelicID": 63175, "MainAffixID": 9, "SubAffixes": {"7": 3, "5": 2, "9": 2, "8": 2}},
+      {"RelicID": 63176, "MainAffixID": 4, "SubAffixes": {"7": 3, "9": 3, "8": 2, "2": 1}}
+    ],
+    "1407": [
+      {"RelicID": 61241, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "4": 2, "6": 1}},
+      {"RelicID": 61242, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "4": 2, "1": 1}},
+      {"RelicID": 61243, "MainAffixID": 5, "SubAffixes": {"8": 4, "4": 3, "1": 1, "6": 1}},
+      {"RelicID": 61244, "MainAffixID": 1, "SubAffixes": {"8": 4, "9": 3, "1": 1, "6": 1}},
+      {"RelicID": 63195, "MainAffixID": 9, "SubAffixes": {"8": 3, "9": 3, "4": 2, "1": 1}},
+      {"RelicID": 63196, "MainAffixID": 3, "SubAffixes": {"8": 4, "9": 3, "1": 1, "6": 1}}
+    ],
+    "1408": [
+      {"RelicID": 61261, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 61262, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "5": 2, "4": 1}},
+      {"RelicID": 61263, "MainAffixID": 4, "SubAffixes": {"9": 4, "5": 3, "2": 1, "4": 1}},
+      {"RelicID": 61264, "MainAffixID": 2, "SubAffixes": {"8": 4, "9": 3, "2": 1, "4": 1}},
+      {"RelicID": 63215, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63216, "MainAffixID": 4, "SubAffixes": {"8": 4, "9": 3, "2": 1, "4": 1}}
+    ],
+    "1409": [
+      {"RelicID": 61251, "MainAffixID": 1, "SubAffixes": {"4": 3, "7": 2, "11": 2, "9": 2}},
+      {"RelicID": 61252, "MainAffixID": 1, "SubAffixes": {"4": 3, "7": 2, "11": 2, "9": 2}},
+      {"RelicID": 61253, "MainAffixID": 6, "SubAffixes": {"4": 3, "7": 2, "11": 2, "9": 2}},
+      {"RelicID": 61254, "MainAffixID": 4, "SubAffixes": {"4": 3, "11": 3, "9": 2, "1": 1}},
+      {"RelicID": 63205, "MainAffixID": 1, "SubAffixes": {"7": 3, "11": 3, "9": 2, "1": 1}},
+      {"RelicID": 63206, "MainAffixID": 2, "SubAffixes": {"4": 3, "7": 2, "11": 2, "9": 2}}
+    ],
+    "1410": [
+      {"RelicID": 61161, "MainAffixID": 1, "SubAffixes": {"10": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 61162, "MainAffixID": 1, "SubAffixes": {"10": 3, "7": 3, "5": 2, "4": 1}},
+      {"RelicID": 61163, "MainAffixID": 7, "SubAffixes": {"7": 4, "5": 3, "2": 1, "4": 1}},
+      {"RelicID": 61164, "MainAffixID": 4, "SubAffixes": {"10": 4, "5": 3, "2": 1, "4": 1}},
+      {"RelicID": 63225, "MainAffixID": 4, "SubAffixes": {"10": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 63226, "MainAffixID": 2, "SubAffixes": {"10": 3, "7": 3, "5": 2, "2": 1}}
+    ],
+    "1412": [
+      {"RelicID": 61211, "MainAffixID": 1, "SubAffixes": {"5": 3, "7": 3, "9": 2, "2": 1}},
+      {"RelicID": 61212, "MainAffixID": 1, "SubAffixes": {"5": 3, "7": 3, "9": 2, "4": 1}},
+      {"RelicID": 61213, "MainAffixID": 2, "SubAffixes": {"7": 4, "9": 3, "2": 1, "4": 1}},
+      {"RelicID": 61214, "MainAffixID": 4, "SubAffixes": {"5": 4, "9": 3, "2": 1, "4": 1}},
+      {"RelicID": 63175, "MainAffixID": 2, "SubAffixes": {"7": 4, "9": 3, "2": 1, "4": 1}},
+      {"RelicID": 63176, "MainAffixID": 2, "SubAffixes": {"5": 3, "7": 3, "9": 2, "2": 1}}
+    ],
+    "1413": [
+      {"RelicID": 61271, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "4": 2}},
+      {"RelicID": 61272, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "4": 2}},
+      {"RelicID": 61273, "MainAffixID": 5, "SubAffixes": {"8": 3, "7": 3, "4": 2, "1": 1}},
+      {"RelicID": 61274, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "4": 2, "1": 1}},
+      {"RelicID": 63195, "MainAffixID": 6, "SubAffixes": {"8": 3, "9": 2, "7": 2, "4": 2}},
+      {"RelicID": 63196, "MainAffixID": 3, "SubAffixes": {"8": 3, "9": 3, "7": 2, "1": 1}}
+    ],
+    "1414": [
+      {"RelicID": 61281, "MainAffixID": 1, "SubAffixes": {"5": 4, "7": 3, "2": 1, "4": 1}},
+      {"RelicID": 61282, "MainAffixID": 1, "SubAffixes": {"5": 4, "7": 3, "4": 1, "6": 1}},
+      {"RelicID": 61283, "MainAffixID": 2, "SubAffixes": {"7": 6, "2": 1, "4": 1, "6": 1}},
+      {"RelicID": 61284, "MainAffixID": 4, "SubAffixes": {"5": 6, "2": 1, "4": 1, "6": 1}},
+      {"RelicID": 63175, "MainAffixID": 2, "SubAffixes": {"7": 6, "2": 1, "4": 1, "6": 1}},
+      {"RelicID": 63176, "MainAffixID": 2, "SubAffixes": {"5": 4, "7": 3, "2": 1, "4": 1}}
+    ],
+    "1415": [
+      {"RelicID": 61271, "MainAffixID": 1, "SubAffixes": {"7": 3, "9": 2, "8": 2, "4": 2}},
+      {"RelicID": 61272, "MainAffixID": 1, "SubAffixes": {"7": 3, "9": 2, "8": 2, "4": 2}},
+      {"RelicID": 61273, "MainAffixID": 5, "SubAffixes": {"7": 3, "8": 3, "4": 2, "1": 1}},
+      {"RelicID": 61274, "MainAffixID": 4, "SubAffixes": {"9": 3, "8": 3, "4": 2, "1": 1}},
+      {"RelicID": 63235, "MainAffixID": 1, "SubAffixes": {"7": 3, "9": 3, "8": 2, "1": 1}},
+      {"RelicID": 63236, "MainAffixID": 3, "SubAffixes": {"7": 3, "9": 3, "8": 2, "1": 1}}
+    ],
+    "1501": [
+      {"RelicID": 61291, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 61292, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "5": 2, "7": 1}},
+      {"RelicID": 61293, "MainAffixID": 4, "SubAffixes": {"9": 4, "5": 3, "2": 1, "7": 1}},
+      {"RelicID": 61294, "MainAffixID": 2, "SubAffixes": {"8": 4, "9": 3, "2": 1, "7": 1}},
+      {"RelicID": 63245, "MainAffixID": 2, "SubAffixes": {"8": 4, "9": 3, "2": 1, "7": 1}},
+      {"RelicID": 63246, "MainAffixID": 4, "SubAffixes": {"8": 4, "9": 3, "2": 1, "7": 1}}
+    ],
+    "1502": [
+      {"RelicID": 61301, "MainAffixID": 1, "SubAffixes": {"7": 3, "9": 3, "8": 2, "4": 1}},
+      {"RelicID": 61302, "MainAffixID": 1, "SubAffixes": {"7": 3, "9": 3, "8": 2, "4": 1}},
+      {"RelicID": 61303, "MainAffixID": 5, "SubAffixes": {"7": 4, "8": 3, "4": 1, "5": 1}},
+      {"RelicID": 61304, "MainAffixID": 4, "SubAffixes": {"9": 4, "8": 3, "4": 1, "5": 1}},
+      {"RelicID": 63175, "MainAffixID": 1, "SubAffixes": {"7": 3, "9": 3, "8": 2, "5": 1}},
+      {"RelicID": 63176, "MainAffixID": 2, "SubAffixes": {"7": 3, "9": 3, "8": 2, "4": 1}}
+    ],
+    "1503": [
+      {"RelicID": 61331, "MainAffixID": 1, "SubAffixes": {"6": 4, "7": 3, "3": 1, "11": 1}},
+      {"RelicID": 61332, "MainAffixID": 1, "SubAffixes": {"6": 4, "7": 3, "3": 1, "11": 1}},
+      {"RelicID": 61333, "MainAffixID": 6, "SubAffixes": {"6": 4, "7": 3, "3": 1, "11": 1}},
+      {"RelicID": 61334, "MainAffixID": 4, "SubAffixes": {"6": 6, "3": 1, "11": 1, "8": 1}},
+      {"RelicID": 63085, "MainAffixID": 3, "SubAffixes": {"7": 6, "3": 1, "11": 1, "8": 1}},
+      {"RelicID": 63086, "MainAffixID": 2, "SubAffixes": {"6": 4, "7": 3, "3": 1, "11": 1}}
+    ],
+    "1504": [
+      {"RelicID": 61151, "MainAffixID": 1, "SubAffixes": {"7": 3, "9": 2, "8": 2, "5": 2}},
+      {"RelicID": 61152, "MainAffixID": 1, "SubAffixes": {"7": 3, "9": 2, "8": 2, "5": 2}},
+      {"RelicID": 61153, "MainAffixID": 4, "SubAffixes": {"7": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 61154, "MainAffixID": 4, "SubAffixes": {"9": 3, "8": 3, "5": 2, "2": 1}},
+      {"RelicID": 63265, "MainAffixID": 7, "SubAffixes": {"7": 3, "9": 2, "8": 2, "5": 2}},
+      {"RelicID": 63266, "MainAffixID": 4, "SubAffixes": {"7": 3, "9": 3, "8": 2, "2": 1}}
+    ],
+    "1505": [
+      {"RelicID": 61291, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "5": 2}},
+      {"RelicID": 61292, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "5": 2}},
+      {"RelicID": 61293, "MainAffixID": 4, "SubAffixes": {"9": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 61294, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63255, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63256, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "7": 2, "5": 2}}
+    ],
+    "1506": [
+      {"RelicID": 61291, "MainAffixID": 1, "SubAffixes": {"7": 3, "8": 3, "9": 2, "4": 1}},
+      {"RelicID": 61292, "MainAffixID": 1, "SubAffixes": {"7": 3, "8": 3, "9": 2, "4": 1}},
+      {"RelicID": 61293, "MainAffixID": 4, "SubAffixes": {"7": 4, "9": 3, "4": 1, "6": 1}},
+      {"RelicID": 61294, "MainAffixID": 4, "SubAffixes": {"8": 4, "9": 3, "4": 1, "6": 1}},
+      {"RelicID": 63255, "MainAffixID": 1, "SubAffixes": {"7": 3, "8": 3, "9": 2, "6": 1}},
+      {"RelicID": 63256, "MainAffixID": 5, "SubAffixes": {"7": 3, "8": 3, "9": 2, "4": 1}}
+    ],
+    "1507": [
+      {"RelicID": 61321, "MainAffixID": 1, "SubAffixes": {"4": 3, "8": 2, "9": 2, "7": 2}},
+      {"RelicID": 61322, "MainAffixID": 1, "SubAffixes": {"4": 3, "8": 2, "9": 2, "7": 2}},
+      {"RelicID": 61323, "MainAffixID": 4, "SubAffixes": {"4": 3, "9": 3, "7": 2, "1": 1}},
+      {"RelicID": 61324, "MainAffixID": 4, "SubAffixes": {"4": 3, "8": 3, "9": 2, "1": 1}},
+      {"RelicID": 63195, "MainAffixID": 5, "SubAffixes": {"4": 3, "8": 2, "9": 2, "7": 2}},
+      {"RelicID": 63196, "MainAffixID": 3, "SubAffixes": {"8": 3, "9": 3, "7": 2, "1": 1}}
+    ],
+    "1508": [
+      {"RelicID": 61081, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61082, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61083, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61084, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63245, "MainAffixID": 9, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63246, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1509": [
+      {"RelicID": 61221, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61222, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61223, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61224, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63285, "MainAffixID": 7, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63286, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "1510": [
+      {"RelicID": 61311, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61312, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61313, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61314, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63275, "MainAffixID": 5, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63276, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}}
+    ],
+    "1511": [
+      {"RelicID": 61331, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "7": 2, "4": 1}},
+      {"RelicID": 61332, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "7": 2, "4": 1}},
+      {"RelicID": 61333, "MainAffixID": 4, "SubAffixes": {"9": 4, "7": 3, "4": 1, "6": 1}},
+      {"RelicID": 61334, "MainAffixID": 4, "SubAffixes": {"8": 4, "9": 3, "4": 1, "6": 1}},
+      {"RelicID": 63295, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "7": 2, "6": 1}},
+      {"RelicID": 63296, "MainAffixID": 5, "SubAffixes": {"8": 3, "9": 3, "7": 2, "4": 1}}
+    ],
+    "1512": [
+      {"RelicID": 61271, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}},
+      {"RelicID": 61272, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}},
+      {"RelicID": 61273, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "7": 2, "1": 1}},
+      {"RelicID": 61274, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "4": 2, "1": 1}},
+      {"RelicID": 63235, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "7": 2, "1": 1}},
+      {"RelicID": 63236, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "4": 2, "7": 2}}
+    ],
+    "1513": [
+      {"RelicID": 61291, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "7": 2, "5": 1}},
+      {"RelicID": 61292, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 3, "7": 2, "5": 1}},
+      {"RelicID": 61293, "MainAffixID": 4, "SubAffixes": {"9": 4, "7": 3, "5": 1, "2": 1}},
+      {"RelicID": 61294, "MainAffixID": 4, "SubAffixes": {"8": 4, "9": 3, "5": 1, "2": 1}},
+      {"RelicID": 63255, "MainAffixID": 9, "SubAffixes": {"8": 3, "9": 3, "7": 2, "5": 1}},
+      {"RelicID": 63256, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "5": 1}}
+    ],
+    "1601": [
+      {"RelicID": 61351, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 2, "8": 2, "9": 2}},
+      {"RelicID": 61352, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 2, "8": 2, "9": 2}},
+      {"RelicID": 61353, "MainAffixID": 5, "SubAffixes": {"12": 3, "7": 3, "8": 2, "4": 1}},
+      {"RelicID": 61354, "MainAffixID": 4, "SubAffixes": {"12": 3, "8": 3, "9": 2, "4": 1}},
+      {"RelicID": 63315, "MainAffixID": 1, "SubAffixes": {"12": 3, "7": 2, "8": 2, "9": 2}},
+      {"RelicID": 63316, "MainAffixID": 1, "SubAffixes": {"7": 3, "8": 3, "9": 2, "4": 1}}
+    ],
+    "1602": [
+      {"RelicID": 61211, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "5": 2}},
+      {"RelicID": 61212, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "5": 2}},
+      {"RelicID": 61213, "MainAffixID": 5, "SubAffixes": {"8": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 61214, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63175, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63176, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "7": 2, "5": 2}}
+    ],
+    "8001": [
+      {"RelicID": 61051, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61052, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61053, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61054, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63095, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63096, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "8002": [
+      {"RelicID": 61051, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61052, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 61053, "MainAffixID": 4, "SubAffixes": {"9": 3, "5": 3, "7": 2, "2": 1}},
+      {"RelicID": 61054, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63095, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 2, "5": 2, "7": 2}},
+      {"RelicID": 63096, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}}
+    ],
+    "8003": [
+      {"RelicID": 61031, "MainAffixID": 1, "SubAffixes": {"6": 3, "7": 3, "11": 2, "3": 1}},
+      {"RelicID": 61032, "MainAffixID": 1, "SubAffixes": {"6": 3, "7": 3, "11": 2, "3": 1}},
+      {"RelicID": 61033, "MainAffixID": 3, "SubAffixes": {"7": 4, "11": 3, "3": 1, "10": 1}},
+      {"RelicID": 61034, "MainAffixID": 4, "SubAffixes": {"6": 4, "11": 3, "3": 1, "10": 1}},
+      {"RelicID": 63045, "MainAffixID": 3, "SubAffixes": {"7": 4, "11": 3, "3": 1, "10": 1}},
+      {"RelicID": 63046, "MainAffixID": 5, "SubAffixes": {"7": 4, "11": 3, "3": 1, "10": 1}}
+    ],
+    "8004": [
+      {"RelicID": 61031, "MainAffixID": 1, "SubAffixes": {"6": 3, "7": 3, "11": 2, "3": 1}},
+      {"RelicID": 61032, "MainAffixID": 1, "SubAffixes": {"6": 3, "7": 3, "11": 2, "3": 1}},
+      {"RelicID": 61033, "MainAffixID": 3, "SubAffixes": {"7": 4, "11": 3, "3": 1, "10": 1}},
+      {"RelicID": 61034, "MainAffixID": 4, "SubAffixes": {"6": 4, "11": 3, "3": 1, "10": 1}},
+      {"RelicID": 63045, "MainAffixID": 3, "SubAffixes": {"7": 4, "11": 3, "3": 1, "10": 1}},
+      {"RelicID": 63046, "MainAffixID": 5, "SubAffixes": {"7": 4, "11": 3, "3": 1, "10": 1}}
+    ],
+    "8005": [
+      {"RelicID": 61181, "MainAffixID": 1, "SubAffixes": {"12": 4, "7": 3, "11": 1, "4": 1}},
+      {"RelicID": 61182, "MainAffixID": 1, "SubAffixes": {"12": 4, "7": 3, "11": 1, "4": 1}},
+      {"RelicID": 61183, "MainAffixID": 1, "SubAffixes": {"12": 4, "7": 3, "11": 1, "6": 1}},
+      {"RelicID": 61184, "MainAffixID": 4, "SubAffixes": {"12": 6, "11": 1, "4": 1, "6": 1}},
+      {"RelicID": 63075, "MainAffixID": 3, "SubAffixes": {"12": 4, "7": 3, "11": 1, "4": 1}},
+      {"RelicID": 63076, "MainAffixID": 1, "SubAffixes": {"7": 6, "11": 1, "4": 1, "6": 1}}
+    ],
+    "8006": [
+      {"RelicID": 61181, "MainAffixID": 1, "SubAffixes": {"12": 4, "7": 3, "11": 1, "4": 1}},
+      {"RelicID": 61182, "MainAffixID": 1, "SubAffixes": {"12": 4, "7": 3, "11": 1, "4": 1}},
+      {"RelicID": 61183, "MainAffixID": 1, "SubAffixes": {"12": 4, "7": 3, "11": 1, "6": 1}},
+      {"RelicID": 61184, "MainAffixID": 4, "SubAffixes": {"12": 6, "11": 1, "4": 1, "6": 1}},
+      {"RelicID": 63075, "MainAffixID": 3, "SubAffixes": {"12": 4, "7": 3, "11": 1, "4": 1}},
+      {"RelicID": 63076, "MainAffixID": 1, "SubAffixes": {"7": 6, "11": 1, "4": 1, "6": 1}}
+    ],
+    "8007": [
+      {"RelicID": 61231, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 61232, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "5": 2, "4": 1}},
+      {"RelicID": 61233, "MainAffixID": 5, "SubAffixes": {"7": 4, "5": 3, "2": 1, "4": 1}},
+      {"RelicID": 61234, "MainAffixID": 4, "SubAffixes": {"9": 4, "5": 3, "2": 1, "4": 1}},
+      {"RelicID": 63175, "MainAffixID": 6, "SubAffixes": {"9": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 63176, "MainAffixID": 2, "SubAffixes": {"9": 3, "7": 3, "5": 2, "2": 1}}
+    ],
+    "8008": [
+      {"RelicID": 61231, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 61232, "MainAffixID": 1, "SubAffixes": {"9": 3, "7": 3, "5": 2, "4": 1}},
+      {"RelicID": 61233, "MainAffixID": 5, "SubAffixes": {"7": 4, "5": 3, "2": 1, "4": 1}},
+      {"RelicID": 61234, "MainAffixID": 4, "SubAffixes": {"9": 4, "5": 3, "2": 1, "4": 1}},
+      {"RelicID": 63175, "MainAffixID": 6, "SubAffixes": {"9": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 63176, "MainAffixID": 2, "SubAffixes": {"9": 3, "7": 3, "5": 2, "2": 1}}
+    ],
+    "8009": [
+      {"RelicID": 61301, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "5": 2}},
+      {"RelicID": 61302, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "5": 2}},
+      {"RelicID": 61303, "MainAffixID": 5, "SubAffixes": {"8": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 61304, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63175, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63176, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "7": 2, "5": 2}}
+    ],
+    "8010": [
+      {"RelicID": 61301, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "5": 2}},
+      {"RelicID": 61302, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "5": 2}},
+      {"RelicID": 61303, "MainAffixID": 5, "SubAffixes": {"8": 3, "7": 3, "5": 2, "2": 1}},
+      {"RelicID": 61304, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "5": 2, "2": 1}},
+      {"RelicID": 63175, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 3, "7": 2, "2": 1}},
+      {"RelicID": 63176, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "7": 2, "5": 2}}
+    ],
+    "8011": [
+      {"RelicID": 61361, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "12": 2}},
+      {"RelicID": 61362, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "12": 2}},
+      {"RelicID": 61363, "MainAffixID": 4, "SubAffixes": {"9": 3, "7": 3, "12": 2, "5": 1}},
+      {"RelicID": 61364, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "12": 2, "5": 1}},
+      {"RelicID": 63085, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "12": 2}},
+      {"RelicID": 63086, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "7": 2, "12": 2}}
+    ],
+    "8012": [
+      {"RelicID": 61361, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "12": 2}},
+      {"RelicID": 61362, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "12": 2}},
+      {"RelicID": 61363, "MainAffixID": 4, "SubAffixes": {"9": 3, "7": 3, "12": 2, "5": 1}},
+      {"RelicID": 61364, "MainAffixID": 4, "SubAffixes": {"8": 3, "9": 3, "12": 2, "5": 1}},
+      {"RelicID": 63085, "MainAffixID": 1, "SubAffixes": {"8": 3, "9": 2, "7": 2, "12": 2}},
+      {"RelicID": 63086, "MainAffixID": 2, "SubAffixes": {"8": 3, "9": 2, "7": 2, "12": 2}}
+    ]
+  }
+}

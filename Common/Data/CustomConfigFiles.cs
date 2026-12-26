@@ -103,6 +103,7 @@ public static class CustomConfigFiles
             value => GameData.ChallengeChiefConfig = value, true),
         Json<ChallengeHorizConfig>("ChallengeHoriz", "ChallengeHoriz",
             value => GameData.ChallengeHorizConfig = value, true),
+        Json<RelicBuildConfig>("RelicBuild", "Relic Build", value => GameData.RelicBuildConfig = value, true),
         Json<ActivityVersionRewardConfig>("ActivityVersionReward", "ActivityVersionReward",
             value => GameData.ActivityVersionRewardConfig = value, true),
         Json<ActivityBenefitV3Config>("ActivityBenefitV3", "ActivityBenefitV3",

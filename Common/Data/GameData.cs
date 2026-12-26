@@ -96,6 +96,9 @@ public static partial class GameData
     /// <summary>Our Wondrous Journey (ChallengeHoriz) tables from Config/Custom/ChallengeHoriz.json, kept out of Resource.bin.</summary>
     public static ChallengeHorizConfig ChallengeHorizConfig { get; set; } = new();
 
+    /// <summary>The relics /build equips, from Config/Custom/RelicBuild.json, kept out of Resource.bin.</summary>
+    public static RelicBuildConfig RelicBuildConfig { get; set; } = new();
+
     /// <summary>Version reward terms from Config/Custom/ActivityVersionReward.json, kept out of Resource.bin.</summary>
     public static ActivityVersionRewardConfig ActivityVersionRewardConfig { get; set; } = new();
 

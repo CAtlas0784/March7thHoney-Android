@@ -178,7 +178,7 @@ public static partial class AdminRoutes
 
     private static string ClassifyCommandCategory(string name) => name.ToLowerInvariant() switch
     {
-        "give" or "giveall" or "relic" or "remove" or "clear" or "json" => "物品与遗器配装",
+        "give" or "giveall" or "relic" or "build" or "remove" or "clear" or "json" => "物品与遗器配装",
         "avatar" or "hero" or "lineup" or "setlevel" => "角色与队伍养成",
         "mission" or "scene" or "unstuck" or "unlockall" or "daily" => "任务剧情与大世界",
         "spawn" or "raid" or "calyx" or "peak" or "du" or "grid" or "debug" or "windy" => "战斗与玩法调试",

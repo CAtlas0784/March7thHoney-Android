@@ -107,6 +107,7 @@
 | `/grid dl <等级>` | `command.grid` | 将下一局货币战争的初始敌人难度设为 70–200。每章都必须有相应等级的数据，成功开局后随对局一起保存。 |
 | `/set <角色ID|all> plus [on|off]` | `command.avatar` | 开关已拥有角色命途的奇缘星魂，不消耗材料。默认开启。`all` 受批量命令风控限制。 |
 | `/clear <物品ID>` | `command.clear` | 清空指定堆叠或可扣减货币。角色、光锥、遗器和进度计数不在清理范围内。 |
+| `/build <角色ID>`、`/build team`、`/build all` | `command.relic` | 按 `Config/Custom/RelicBuild.json` 给单个已拥有的角色命途、当前队伍或全部已拥有的命途配遗器：推荐的第一套套装和主词条，满级，副词条共 9 次且每次取最高档。原来穿着的遗器留在背包，相同的遗器会复用。 |
 | `/relic … -max` | `command.relic` | 每次副词条强化取最高档，保留强化次数。 |
 | `/avatar del <角色ID> --dry-run` | `command.avatar` 和 `command.remove` | 与 `/remove avatar` 使用同一删除流程。预览后把 `--dry-run` 换成 `confirm` 即可删除角色、卸下装备并修复队伍。开拓者和最后一名可用角色受到保护。 |
 
