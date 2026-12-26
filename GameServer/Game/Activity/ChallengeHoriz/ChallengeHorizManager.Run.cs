@@ -115,12 +115,17 @@ public partial class ChallengeHorizManager
     }
 
     /// <summary>
-    ///     FinishRun (10832): the run's stars go to the season's history and the run ends. The client has the reply
-    ///     already; it learns the new history and the end of the run from the notifies.
+    ///     FinishRun (10832): the run's stars go to the season's history and the run ends. The end of the run closes the
+    ///     client's map window, and the reply opens the final settlement window. The notifies therefore go first: closing
+    ///     the map while the settlement window still loads leaves the client stuck. A scene change follows the reply.
     /// </summary>
     public async ValueTask FinishRun()
     {
-        if (CurrentSeason is not { Run: { } run } season) return;
+        if (CurrentSeason is not { Run: { } run } season)
+        {
+            await Player.SendPacket(new PacketChallengeHorizFinishRunScRsp(Retcode.RetChallengeNotDoing));
+            return;
+        }
 
         var (regular, color) = CountStars(run.MapId, run.Records.Values);
         if (!season.Maps.TryGetValue(run.MapId, out var map))
@@ -145,6 +150,7 @@ public partial class ChallengeHorizManager
         {
             ELIDOKIECMG = new FINPJAMIPCD { IMNGBHHAKAN = (uint)season.GroupId, NECCJMBJNEN = (uint)run.MapId }
         }));
+        await Player.SendPacket(new PacketChallengeHorizFinishRunScRsp(Retcode.RetSucc));
         await LeaveNode();
 
         if (season.HasLimitedBadge != hadLimitedBadge || season.HasPermanentBadge != hadPermanentBadge)

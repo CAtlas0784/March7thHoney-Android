@@ -132,16 +132,13 @@ public sealed class HandlerChallengeHorizRollbackCsReq : Handler<BGHGCAKEKDP>
     }
 }
 
-/// <summary>FinishRun (FBGLDEDLPIM, 10832, empty).</summary>
+/// <summary>FinishRun (FBGLDEDLPIM, 10832, empty): the manager replies, because the state notifies go first.</summary>
 [Opcode(CmdIds.FBGLDEDLPIM)]
 public sealed class HandlerChallengeHorizFinishRunCsReq : PlayerHandler
 {
     protected override async Task OnHandle(Connection connection, PlayerInstance player)
     {
-        var manager = player.GetComponent<ChallengeHorizManager>();
-        await connection.SendPacket(new PacketChallengeHorizFinishRunScRsp(
-            manager.HasRun ? Retcode.RetSucc : Retcode.RetChallengeNotDoing));
-        await manager.FinishRun();
+        await player.GetComponent<ChallengeHorizManager>().FinishRun();
     }
 }
 

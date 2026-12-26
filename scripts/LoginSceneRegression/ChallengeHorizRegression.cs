@@ -402,6 +402,10 @@ internal static class ChallengeHorizRegression
             if (hardest.KHFHNDEBGDH == null ||
                 !await PlayPath([1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13], roster)) return;
             var summary = await Request(CmdIds.FBGLDEDLPIM);
+            var ended = summary.FindIndex(f => f.Id == CmdIds.FACOPPPLNFC &&
+                FACOPPPLNFC.Parser.ParseFrom(f.Body).ELIDOKIECMG is { NECCJMBJNEN: 104 });
+            check("the end of the run reaches the client before the reply that opens the final settlement",
+                ended >= 0 && ended < summary.FindIndex(f => f.Id == CmdIds.FIBLLHIIDCG));
             check("one full branch plus all three final trials gives twelve stars, badges and unlock progress",
                 season is { BestRegularStars: 12, BestColorStars: 12, HasLimitedBadge: true, HasPermanentBadge: true } &&
                 quests.GetQuestStatus(2200510) == QuestStatus.QuestFinish &&
