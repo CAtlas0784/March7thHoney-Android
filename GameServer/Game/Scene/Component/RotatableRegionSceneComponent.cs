@@ -68,4 +68,12 @@ public class RotatableRegionSceneComponent(SceneInstance scene) : BaseSceneCompo
         _deployed.Add((groupId, instId));
         return true;
     }
+
+    /// <summary>Takes a deployed volume back. Its charge returns to the pool, as the game's own tutorial says.</summary>
+    public bool Remove(int groupId, int instId)
+    {
+        if (!_deployed.Remove((groupId, instId))) return false;
+        Energy = Math.Min(MaxEnergy, Energy + 1);
+        return true;
+    }
 }

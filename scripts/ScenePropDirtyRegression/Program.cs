@@ -356,6 +356,13 @@ using (var db = new SqliteConnection($"Data Source={Path.Combine(scratch, "regre
         Saved(51, 300005) == PropStateEnum.Closed && Saved(55, 300009) == PropStateEnum.CheckPointEnable);
 }
 
+// Bubble bridges: taking a rotator back returns the charge its deploy spent. The component keeps this in memory.
+var region = new March7thHoney.GameServer.Game.Scene.Component.RotatableRegionSceneComponent(null!);
+var full = region.Energy;
+Check("a deploy spends one charge", region.Deploy(4, 300001) && region.Energy == full - 1);
+Check("taking the rotator back returns the charge", region.Remove(4, 300001) && region.Energy == full);
+Check("a rotator that is not deployed cannot be taken back", !region.Remove(4, 300001) && region.Energy == full);
+
 Console.WriteLine($"Scene prop dirty regression checks: {checks}, failures: {failures.Count}");
 foreach (var failure in failures) Console.WriteLine($"  FAIL {failure}");
 try { Directory.Delete(scratch, true); } catch (IOException) { }
