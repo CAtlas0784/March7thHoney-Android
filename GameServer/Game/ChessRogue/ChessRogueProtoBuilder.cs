@@ -7,8 +7,8 @@ using March7thHoney.Proto;
 namespace March7thHoney.GameServer.Game.ChessRogue;
 
 /// <summary>
-///     ChessRogue wire builders. Lobby shapes follow yuukisr_go's capture-verified ChessRogueQueryScRsp; run-time
-///     scalars inside the dice, cell and board messages are placed by structure only (no capture available).
+///     ChessRogue wire builders. Lobby shapes follow yuukisr_go's capture-verified ChessRogueQueryScRsp; the dice,
+///     cell and board fields of a run are the ones the 4.8.0 client reads into its ChessRogue data items.
 /// </summary>
 public static class ChessRogueProtoBuilder
 {
@@ -188,13 +188,14 @@ public static class ChessRogueProtoBuilder
 
     private static IKCONCOKNAN BuildGrid(ChessRogueRunData run)
     {
-        var grid = new IKCONCOKNAN { GHKDAJNDBBA = (uint)run.BoardId };
+        var grid = new IKCONCOKNAN { ABOHPPHHPEI = (uint)run.StartCellId };
         if (GameData.RogueSwarmChessBoardData.Values.Concat(GameData.RogueNousChessBoardData.Values)
                 .SelectMany(boards => boards)
                 .FirstOrDefault(board => board.ChessBoardID == run.BoardId)?.MapInfo is { } map)
         {
             grid.Width = (uint)map.Width;
             grid.Height = (uint)map.Height;
+            grid.GHKDAJNDBBA = (uint)map.EndGridItemID;
         }
 
         grid.CPPCIGMJALM.AddRange(run.Cells.Values.OrderBy(cell => cell.CellId).Select(BuildCell));
@@ -215,18 +216,18 @@ public static class ChessRogueProtoBuilder
             Id = (uint)cell.CellId,
             RoomId = (uint)cell.RoomId,
             IsUnlock = true,
-            LDDHLGINDIJ = true,
             EJEDLGNLOHB = (ChessRogueBoardCellStatus)cell.Status,
             KFEMJMKMGIJ = ChessRogueCellSpecialType.None,
             JMPMDGJLIPF = (uint)cell.PosX,
-            HLALFNEDFED = (uint)cell.PosY,
+            PDKOHKKMKLF = (uint)cell.PosY,
             CFGEJHAOKED = (uint)cell.BlockType,
-            PDKOHKKMKLF = (uint)cell.MarkType
+            HLALFNEDFED = (uint)cell.MarkType
         };
 
         if (cell.Monsters.Count == 0) return proto;
 
-        var monsters = new DFKMNLIJMFB { POFBAHEECGB = (uint)cell.SelectMonsterId };
+        var monsters = new DFKMNLIJMFB
+            { IsSelected = cell.SelectMonsterId != 0, POFBAHEECGB = (uint)cell.SelectMonsterId };
         monsters.GEJNMNBLFLG.AddRange(cell.Monsters.Select(monster => new DECHJACNLGP
             { MonsterId = (uint)monster.MonsterId, BJBALPKFELE = (uint)monster.BossDecayId }));
 
@@ -251,13 +252,13 @@ public static class ChessRogueProtoBuilder
             CEBDDDJMJIJ = ChessRogueDiceType.ChessRogueDiceEditable,
             OACDALINONI = (ChessRogueDiceStatus)run.Dice.Status,
             GMDKBGODBCB = BuildDiceBranch(run.BranchId, run.Dice.Surfaces),
-            ONCIOGBKPPI = (uint)run.BranchId,
-            EFDMLFGILKK = (uint)run.BranchId,
+            JDLKMDFFMGP = (uint)run.BranchId,
             FLADMNIKGEI = (uint)run.Dice.CurSurfaceId,
-            DGLIOIEKGNP = (uint)slot,
-            DGHEPBKLKDP = (uint)Math.Max(run.Dice.RerollTimes, 0),
-            JDLKMDFFMGP = (uint)Math.Max(run.Dice.CheatTimes, 0),
-            BGDHHJLICFA = run.Dice.RerollTimes > 0
+            BMLMHPPLDDE = (uint)slot,
+            DGLIOIEKGNP = (uint)Math.Max(run.Dice.RerollTimes, 0),
+            IHCAMLMFAOH = run.Dice.RerollTimes > 0 && run.Dice.Status == ChessRogueStates.DiceRolled,
+            ONCIOGBKPPI = (uint)Math.Max(run.Dice.CheatTimes, 0),
+            BGDHHJLICFA = run.Dice.CheatTimes > 0
         };
         if (run.Modifier != null) dice.OBLADGDFCCN = BuildModifier(run.Modifier);
         return dice;
