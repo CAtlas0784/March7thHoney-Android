@@ -11,6 +11,9 @@ public class RegistrationHandler
 {
     public async Task<IResult> Handle(RegisterReqJson req, HttpRequest request)
     {
+        if (ConfigManager.Config.ServerOption.LocalhostMode)
+            return SdkError("Registration is disabled in localhost mode");
+
         if (!ConfigManager.Config.ServerOption.Auth.EnableRegistration)
             return SdkError("Registration is disabled");
 

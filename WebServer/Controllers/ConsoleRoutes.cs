@@ -82,6 +82,24 @@ public static partial class ConsoleRoutes
         var browser = PlayerBrowserSession.Requested(ctx.Request);
         if (browser && !PlayerBrowserSession.Allowed(ctx.Request))
             return ConsoleJson(1, "Use the player console on its HTTPS origin.", null, 403);
+
+        if (ConfigManager.Config.ServerOption.LocalhostMode)
+        {
+            var local = AccountHelper.EnsureLocalhostAccount();
+            var localFingerprint = PlayerConsoleSessionManager.GetCredentialFingerprint(local);
+            var localSession = PlayerConsoleSessionManager.Create(local, localFingerprint);
+            var localPlayer = BuildPlayerData(local, localSession.ExpiresAt.ToUnixTimeSeconds());
+            ctx.Response.Headers.CacheControl = "no-store";
+            if (browser)
+            {
+                PlayerConsoleSessionManager.Revoke(PlayerBrowserSession.Read(ctx.Request));
+                PlayerBrowserSession.Set(ctx, localSession.Token, localSession.ExpiresAt);
+                return Results.Json(new ConsoleEnvelope<ConsolePlayerData>(0, "OK", localPlayer));
+            }
+            return Results.Json(new ConsoleEnvelope<ConsoleLoginData>(0, "OK",
+                new ConsoleLoginData(localSession.Token, localPlayer)));
+        }
+
         var identifier = Text(body, "identifier", "uid", "username", "email").Trim();
         if (identifier.Length is 0 or > 254) return ConsoleJson(1, "Invalid account or password.", null, 401);
 
@@ -280,6 +298,25 @@ public static partial class ConsoleRoutes
         account = null!;
         expiresAt = 0;
         error = default!;
+
+        if (ConfigManager.Config.ServerOption.LocalhostMode)
+        {
+            account = AccountHelper.EnsureLocalhostAccount();
+            var existingToken = ResolveToken(ctx, body);
+            if (!string.IsNullOrWhiteSpace(existingToken) &&
+                PlayerConsoleSessionManager.TryResolve(existingToken, out var existingSession, out _))
+            {
+                expiresAt = existingSession.ExpiresAt.ToUnixTimeSeconds();
+                return true;
+            }
+
+            var fingerprint = PlayerConsoleSessionManager.GetCredentialFingerprint(account);
+            var created = PlayerConsoleSessionManager.Create(account, fingerprint);
+            expiresAt = created.ExpiresAt.ToUnixTimeSeconds();
+            if (PlayerBrowserSession.Allowed(ctx.Request))
+                PlayerBrowserSession.Set(ctx, created.Token, created.ExpiresAt);
+            return true;
+        }
 
         var token = ResolveToken(ctx, body);
         if (!string.IsNullOrWhiteSpace(token) || PlayerBrowserSession.Requested(ctx.Request))

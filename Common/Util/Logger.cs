@@ -108,7 +108,7 @@ public class Logger(string moduleName)
         var redirected = $"[{entry.Time}][{entry.Module}] {entry.Message}";
         try
         {
-            if (Console.IsOutputRedirected)
+            if (Console.IsOutputRedirected || OperatingSystem.IsAndroid())
             {
                 Console.WriteLine(redirected);
                 return;

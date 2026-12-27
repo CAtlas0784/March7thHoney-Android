@@ -4,6 +4,8 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <TargetPlatformVersion Condition="'$(TargetFramework)' == 'net10.0-android'">36</TargetPlatformVersion>
+    <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net10.0-android'">26.0</SupportedOSPlatformVersion>
   </PropertyGroup>
 
 </Project>

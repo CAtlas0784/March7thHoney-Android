@@ -1,3 +1,4 @@
+using March7thHoney.Util;
 using Microsoft.AspNetCore.Http;
 
 namespace March7thHoney.WebServer.Http;
@@ -15,7 +16,8 @@ internal static class PlayerBrowserSession
         var origin = $"{request.Scheme}://{request.Host}";
         return Requested(request) && request.HasJsonContentType() &&
                string.Equals(request.Headers.Origin, origin, StringComparison.OrdinalIgnoreCase) &&
-               (request.IsHttps || (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback));
+               (request.IsHttps || ConfigManager.Config.ServerOption.LocalhostMode ||
+                (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback));
     }
 
     public static string? Read(HttpRequest request) => Allowed(request) ? request.Cookies[Cookie] : null;

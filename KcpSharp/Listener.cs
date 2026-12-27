@@ -67,6 +67,7 @@ public class March7thHoneyListener
 
     public static void StartListener()
     {
+        if (UDPClient != null || KCPTransport != null) StopListener();
         ListenAddress = new IPEndPoint(IPAddress.Parse(ConfigManager.Config.GameServer.BindAddress), (int)PORT);
         UDPClient = new UdpClient(ListenAddress);
         if (UDPListener == null) return;
@@ -74,6 +75,38 @@ public class March7thHoneyListener
         KCPTransport.Start();
         Logger.Info(I18NManager.Translate("Server.ServerInfo.ServerRunning", I18NManager.Translate("Word.Game"),
             ConfigManager.Config.GameServer.GetDisplayAddress()));
+    }
+
+    public static void StopListener()
+    {
+        foreach (var connection in GetSnapshot())
+        {
+            try { connection.Stop(); }
+            catch { /* best effort shutdown */ }
+        }
+
+        lock (ConnectionsLock)
+        {
+            Connections.Clear();
+        }
+
+        var transport = KCPTransport;
+        KCPTransport = null;
+        if (transport != null)
+        {
+            try { transport.Dispose(); }
+            catch { /* best effort shutdown */ }
+        }
+
+        var udp = UDPClient;
+        UDPClient = null;
+        if (udp != null)
+        {
+            try { udp.Close(); }
+            catch { /* best effort shutdown */ }
+            try { udp.Dispose(); }
+            catch { /* best effort shutdown */ }
+        }
     }
 
     public static void UnregisterConnection(March7thHoneyConnection con)

@@ -1,5 +1,7 @@
 using System.Diagnostics;
+#if !ANDROID
 using System.Management;
+#endif
 using System.Runtime.InteropServices;
 
 namespace March7thHoney.WebServer.Services;
@@ -24,8 +26,10 @@ public static class HostMetrics
     private static long _lastCpuSampleTicks;
     private static float _lastCpuUsage;
     private static bool _cpuSampled;
+#if !ANDROID
     private static PerformanceCounter? _windowsCpuCounter;
     private static bool _windowsCpuCounterFailed;
+#endif
 
     /// <summary>Total and available physical memory in MB for the current OS (0 when unavailable).</summary>
     public static (float TotalMb, float AvailableMb) GetMachineMemory()
@@ -96,30 +100,56 @@ public static class HostMetrics
 
     private static float SampleCpuUsage()
     {
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-            return GetCpuUsageLinux();
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return GetCpuUsageWindows();
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) return GetCpuUsageMacOS();
+        try
+        {
+            if (OperatingSystem.IsAndroid()) return 0;
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+                return GetCpuUsageLinux();
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return GetCpuUsageWindows();
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) return GetCpuUsageMacOS();
+        }
+        catch
+        {
+            // Diagnostics only.
+        }
         return 0;
     }
 
     private static (string ModelName, int Cores, float Frequency) ReadCpuDetails()
     {
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-            return GetCpuDetailsLinux();
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return GetCpuDetailsWindows();
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) return GetCpuDetailsMacOS();
+        try
+        {
+            if (OperatingSystem.IsAndroid())
+                return ("Android ARM64", Environment.ProcessorCount, 0f);
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+                return GetCpuDetailsLinux();
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return GetCpuDetailsWindows();
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) return GetCpuDetailsMacOS();
+        }
+        catch
+        {
+            // Diagnostics only.
+        }
         return ("Unknown", Environment.ProcessorCount, 0f);
     }
 
     private static string ReadSystemVersion()
     {
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            return Environment.OSVersion.VersionString;
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-            return GetLinuxVersion();
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-            return GetMacOSVersion();
+        try
+        {
+            if (OperatingSystem.IsAndroid())
+                return $"Android ({RuntimeInformation.OSDescription})";
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                return Environment.OSVersion.VersionString;
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+                return GetLinuxVersion();
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+                return GetMacOSVersion();
+        }
+        catch
+        {
+            // Diagnostics only.
+        }
         return RuntimeInformation.OSDescription;
     }
 
@@ -185,6 +215,9 @@ public static class HostMetrics
 
     private static float GetCpuUsageWindows()
     {
+#if ANDROID
+        return 0;
+#else
         if (!OperatingSystem.IsWindows() || _windowsCpuCounterFailed) return 0;
 
         try
@@ -207,6 +240,7 @@ public static class HostMetrics
             _windowsCpuCounter = null;
             return 0;
         }
+#endif
     }
 
     private static (string ModelName, int Cores, float Frequency) GetCpuDetailsLinux()
@@ -231,6 +265,7 @@ public static class HostMetrics
         var modelName = "Unknown";
         var cores = Environment.ProcessorCount;
         float frequency = 0;
+#if !ANDROID
         if (!OperatingSystem.IsWindows()) return (modelName, cores, frequency);
 
         try
@@ -248,6 +283,7 @@ public static class HostMetrics
         {
             // WMI unavailable (e.g. NativeAOT) — keep the process-derived fallback above.
         }
+#endif
 
         return (modelName, cores, frequency);
     }

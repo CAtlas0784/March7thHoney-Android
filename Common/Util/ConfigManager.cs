@@ -77,6 +77,7 @@ public static class ConfigManager
 
     public static void WarnIfDefaultPermissionsTooBroad()
     {
+        if (Config.ServerOption.LocalhostMode) return;
         var privileged = GetPrivilegedDefaultPermissions();
         if (privileged.Count == 0) return;
 

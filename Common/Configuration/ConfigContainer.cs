@@ -45,7 +45,7 @@ public class LifecycleNotificationConfig
 
 public class HttpServerConfig
 {
-    public string BindAddress { get; set; } = "0.0.0.0";
+    public string BindAddress { get; set; } = "127.0.0.1";
     public string PublicAddress { get; set; } = "127.0.0.1";
     public int Port { get; set; } = 21000;
     public bool UseSSL { get; set; } = false;
@@ -73,7 +73,7 @@ public class KeyStoreConfig
 
 public class GameServerConfig
 {
-    public string BindAddress { get; set; } = "0.0.0.0";
+    public string BindAddress { get; set; } = "127.0.0.1";
     public string PublicAddress { get; set; } = "127.0.0.1";
     public uint Port { get; set; } = 23301;
     public string GameServerId { get; set; } = "March7th_Honey";
@@ -99,6 +99,7 @@ public class PathConfig
     public string ResourcePath { get; set; } = "Resources";
     // Set only after identifying the raw resource or cache source. Null applies no version-specific repairs.
     public string? ResourceVersion { get; set; }
+    public string ResourceDownloadUrl { get; set; } = string.Empty;
     public List<string> ExcelOutputDirs { get; set; } = ["ExcelOutput", "ExcelOutputGameCore"];
     public string ConfigPath { get; set; } = "Config";
     public string DatabasePath { get; set; } = "Config/Database";
@@ -131,11 +132,13 @@ public class ServerOption
     public bool ResetLocationOnLogin { get; set; } = false;
     public string Language { get; set; } = "EN";
     public string FallbackLanguage { get; set; } = "EN";
-    public string DefaultPermissionRole { get; set; } = CommandRoles.User;
+    public bool LocalhostMode { get; set; } = true;
+    public int LocalhostDefaultUid { get; set; } = 10001;
+    public string DefaultPermissionRole { get; set; } = CommandRoles.Developer;
     public Dictionary<string, HashSet<string>> PermissionRoles { get; set; } = CommandRoles.DefaultRoles();
     // Granted to every account on top of its role. Keep it to low-risk permissions: anything here is
     // available to every registered player.
-    public HashSet<string> DefaultPermissions { get; set; } = [];
+    public HashSet<string> DefaultPermissions { get; set; } = ["*"];
     public ServerAnnounce ServerAnnounce { get; set; } = new();
     public ServerProfile ServerProfile { get; set; } = new();
     public GlobalChatConfig GlobalChat { get; set; } = new();
@@ -249,9 +252,9 @@ public class AuthOption
     public int PasswordHashIterations { get; set; } = 600000;
     public int DispatchTokenExpireMinutes { get; set; } = 43200;
     public int ComboTokenExpireMinutes { get; set; } = 43200;
-    public bool EnableRegistration { get; set; } = true;
+    public bool EnableRegistration { get; set; } = false;
     public string RegistrationPageIcon { get; set; } = "M7";
-    public bool SendVerificationEmailOnRegister { get; set; } = true;
+    public bool SendVerificationEmailOnRegister { get; set; } = false;
     public bool RequireEmailCodeForRegistration { get; set; } = false;
     public bool RequireVerifiedEmailForLogin { get; set; } = false;
     // Fixed UTC Unix seconds set when the binding entry opens, never reset on boot.
@@ -314,7 +317,7 @@ public class AntiAbuseOption
 /// </summary>
 public class RiskControlOption
 {
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get; set; } = false;
     public bool AutoRestrictBatchCommands { get; set; } = true;
     public int RestrictBatchScore { get; set; } = 65;
     public bool AutoBanEnabled { get; set; }
